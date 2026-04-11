@@ -16,7 +16,7 @@ export default function AdminContacts() {
       setContacts(r.data.contacts || []);
       setStats({ total: r.data.total || 0, unread: r.data.unread || 0 });
     }).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const markRead = async (id) => {
     try {

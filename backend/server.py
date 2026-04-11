@@ -557,10 +557,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Startup ──────────────────────────────────────────────────────────
-@app.on_event("startup")
-async def startup():
-    # Indexes
+# ── Startup Helpers ───────────────────────────────────────────────────
+async def create_indexes():
+    """Create MongoDB indexes for all collections."""
     await db.users.create_index("email", unique=True)
     await db.blogs.create_index("id", unique=True)
     await db.events.create_index("id", unique=True)
@@ -569,7 +568,8 @@ async def startup():
     await db.resources.create_index("id", unique=True)
     await db.contacts.create_index("id", unique=True)
 
-    # Seed admin
+async def seed_admin():
+    """Seed or update admin user from environment variables."""
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@example.com")
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
     existing = await db.users.find_one({"email": admin_email})
@@ -583,78 +583,67 @@ async def startup():
         await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
         logger.info("Admin password updated")
 
-    # Seed sample data if empty
-    if await db.blogs.count_documents({}) == 0:
-        now = datetime.now(timezone.utc)
-        blogs = [
-            {
-                "id": str(uuid.uuid4()), "title": "Welcome to Geneva: A Community Update",
-                "content": "<p>Nose of ripe cherries and cedar, on the palate a full-bodied warmth of community spirit. Geneva continues to grow and thrive, much like a fine vintage reaching its peak. Our downtown has seen remarkable improvements this season, with new businesses opening their doors and long-standing establishments finding renewed energy.</p><p>The city council has been working diligently on infrastructure improvements that will benefit residents for years to come. From road repairs to park enhancements, every project is aimed at making Geneva the best place to call home.</p><p>I invite you to stay connected and share your thoughts on how we can continue to improve our beloved community.</p>",
-                "excerpt": "Geneva continues to grow and thrive. Our downtown has seen remarkable improvements this season.",
-                "tags": ["General"], "featured_image": None, "gallery_id": None, "published": True,
-                "created_at": (now - timedelta(days=2)).isoformat(), "updated_at": (now - timedelta(days=2)).isoformat()
-            },
-            {
-                "id": str(uuid.uuid4()), "title": "Downtown Revitalization: Phase One Complete",
-                "content": "<p>Like a well-aged Bordeaux, good things take time. Phase one of our downtown revitalization project has reached completion, and the results speak for themselves. New sidewalks, updated lighting, and beautified storefronts are transforming the heart of Geneva.</p><p>The project, which began last spring, involved collaboration between city officials, local business owners, and community volunteers. The tannins of hard work have mellowed into something truly beautiful.</p><h2>What's Been Accomplished</h2><ul><li>12 blocks of new sidewalks installed</li><li>Energy-efficient LED street lighting throughout downtown</li><li>New planters and seating areas along Main Street</li><li>Restored historic facades on 8 buildings</li></ul>",
-                "excerpt": "Phase one of our downtown revitalization project has reached completion with new sidewalks, lighting, and beautified storefronts.",
-                "tags": ["City Accomplishments"], "featured_image": None, "gallery_id": None, "published": True,
-                "created_at": (now - timedelta(days=5)).isoformat(), "updated_at": (now - timedelta(days=5)).isoformat()
-            },
-            {
-                "id": str(uuid.uuid4()), "title": "Summer Events Coming to Geneva",
-                "content": "<p>The bouquet of summer is in the air, and Geneva has a full calendar of events to celebrate. From community festivals to outdoor concerts, there is something for every palate this season.</p><h2>Upcoming Highlights</h2><p>The annual Geneva Grape Jamboree returns bigger and better than ever. This year features expanded food vendor areas, a new craft market, and entertainment that pairs perfectly with our community spirit.</p><p>Mark your calendars and bring your family. These events are the vintage moments that make Geneva special.</p>",
-                "excerpt": "Geneva has a full calendar of summer events. From community festivals to outdoor concerts, something for everyone.",
-                "tags": ["City Events", "What's Next"], "featured_image": None, "gallery_id": None, "published": True,
-                "created_at": (now - timedelta(days=8)).isoformat(), "updated_at": (now - timedelta(days=8)).isoformat()
-            }
-        ]
-        await db.blogs.insert_many(blogs)
-        logger.info("Sample blogs seeded")
+async def seed_blogs():
+    """Seed sample blog posts if collection is empty."""
+    if await db.blogs.count_documents({}) > 0:
+        return
+    now = datetime.now(timezone.utc)
+    blogs = [
+        {
+            "id": str(uuid.uuid4()), "title": "Welcome to Geneva: A Community Update",
+            "content": "<p>Nose of ripe cherries and cedar, on the palate a full-bodied warmth of community spirit. Geneva continues to grow and thrive, much like a fine vintage reaching its peak. Our downtown has seen remarkable improvements this season, with new businesses opening their doors and long-standing establishments finding renewed energy.</p><p>The city council has been working diligently on infrastructure improvements that will benefit residents for years to come. From road repairs to park enhancements, every project is aimed at making Geneva the best place to call home.</p><p>I invite you to stay connected and share your thoughts on how we can continue to improve our beloved community.</p>",
+            "excerpt": "Geneva continues to grow and thrive. Our downtown has seen remarkable improvements this season.",
+            "tags": ["General"], "featured_image": None, "gallery_id": None, "published": True,
+            "created_at": (now - timedelta(days=2)).isoformat(), "updated_at": (now - timedelta(days=2)).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()), "title": "Downtown Revitalization: Phase One Complete",
+            "content": "<p>Like a well-aged Bordeaux, good things take time. Phase one of our downtown revitalization project has reached completion, and the results speak for themselves. New sidewalks, updated lighting, and beautified storefronts are transforming the heart of Geneva.</p><p>The project, which began last spring, involved collaboration between city officials, local business owners, and community volunteers. The tannins of hard work have mellowed into something truly beautiful.</p><h2>What's Been Accomplished</h2><ul><li>12 blocks of new sidewalks installed</li><li>Energy-efficient LED street lighting throughout downtown</li><li>New planters and seating areas along Main Street</li><li>Restored historic facades on 8 buildings</li></ul>",
+            "excerpt": "Phase one of our downtown revitalization project has reached completion with new sidewalks, lighting, and beautified storefronts.",
+            "tags": ["City Accomplishments"], "featured_image": None, "gallery_id": None, "published": True,
+            "created_at": (now - timedelta(days=5)).isoformat(), "updated_at": (now - timedelta(days=5)).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()), "title": "Summer Events Coming to Geneva",
+            "content": "<p>The bouquet of summer is in the air, and Geneva has a full calendar of events to celebrate. From community festivals to outdoor concerts, there is something for every palate this season.</p><h2>Upcoming Highlights</h2><p>The annual Geneva Grape Jamboree returns bigger and better than ever. This year features expanded food vendor areas, a new craft market, and entertainment that pairs perfectly with our community spirit.</p><p>Mark your calendars and bring your family. These events are the vintage moments that make Geneva special.</p>",
+            "excerpt": "Geneva has a full calendar of summer events. From community festivals to outdoor concerts, something for everyone.",
+            "tags": ["City Events", "What's Next"], "featured_image": None, "gallery_id": None, "published": True,
+            "created_at": (now - timedelta(days=8)).isoformat(), "updated_at": (now - timedelta(days=8)).isoformat()
+        }
+    ]
+    await db.blogs.insert_many(blogs)
+    logger.info("Sample blogs seeded")
 
-    if await db.events.count_documents({}) == 0:
-        now = datetime.now(timezone.utc)
-        events = [
-            {
-                "id": str(uuid.uuid4()), "title": "City Council Meeting",
-                "date": (now + timedelta(days=7)).strftime("%Y-%m-%d"), "time": "7:00 PM",
-                "location": "Geneva City Hall, 44 N. Forest St.",
-                "details": "<p>Regular city council meeting. Open to the public. Agenda includes discussion on the parks improvement plan and budget review for Q3.</p>",
-                "image_url": None, "created_at": now.isoformat()
-            },
-            {
-                "id": str(uuid.uuid4()), "title": "Community Park Cleanup Day",
-                "date": (now + timedelta(days=14)).strftime("%Y-%m-%d"), "time": "9:00 AM - 12:00 PM",
-                "location": "Geneva Township Park",
-                "details": "<p>Join your neighbors for a morning of park beautification. Gloves and bags provided. Light refreshments will be served. All ages welcome!</p>",
-                "image_url": None, "created_at": now.isoformat()
-            },
-            {
-                "id": str(uuid.uuid4()), "title": "Geneva Grape Jamboree",
-                "date": (now + timedelta(days=30)).strftime("%Y-%m-%d"), "time": "10:00 AM - 9:00 PM",
-                "location": "Downtown Geneva",
-                "details": "<p>Annual celebration of Geneva's grape heritage. Featuring live music, food vendors, craft market, grape stomping, and family activities throughout the day.</p>",
-                "image_url": None, "created_at": now.isoformat()
-            }
-        ]
-        await db.events.insert_many(events)
-        logger.info("Sample events seeded")
+async def seed_events():
+    """Seed sample events if collection is empty."""
+    if await db.events.count_documents({}) > 0:
+        return
+    now = datetime.now(timezone.utc)
+    events = [
+        {"id": str(uuid.uuid4()), "title": "City Council Meeting", "date": (now + timedelta(days=7)).strftime("%Y-%m-%d"), "time": "7:00 PM", "location": "Geneva City Hall, 44 N. Forest St.", "details": "<p>Regular city council meeting. Open to the public. Agenda includes discussion on the parks improvement plan and budget review for Q3.</p>", "image_url": None, "created_at": now.isoformat()},
+        {"id": str(uuid.uuid4()), "title": "Community Park Cleanup Day", "date": (now + timedelta(days=14)).strftime("%Y-%m-%d"), "time": "9:00 AM - 12:00 PM", "location": "Geneva Township Park", "details": "<p>Join your neighbors for a morning of park beautification. Gloves and bags provided. Light refreshments will be served. All ages welcome!</p>", "image_url": None, "created_at": now.isoformat()},
+        {"id": str(uuid.uuid4()), "title": "Geneva Grape Jamboree", "date": (now + timedelta(days=30)).strftime("%Y-%m-%d"), "time": "10:00 AM - 9:00 PM", "location": "Downtown Geneva", "details": "<p>Annual celebration of Geneva's grape heritage. Featuring live music, food vendors, craft market, grape stomping, and family activities throughout the day.</p>", "image_url": None, "created_at": now.isoformat()},
+    ]
+    await db.events.insert_many(events)
+    logger.info("Sample events seeded")
 
-    if await db.resources.count_documents({}) == 0:
-        resources = [
-            {"id": str(uuid.uuid4()), "title": "City of Geneva Official Website", "url": "https://www.genevaohio.gov", "description": "Official city government website with meeting agendas, ordinances, and municipal services.", "thumbnail_photo_id": None, "order": 1, "created_at": datetime.now(timezone.utc).isoformat()},
-            {"id": str(uuid.uuid4()), "title": "Geneva Area Chamber of Commerce", "url": "https://www.genevachamber.org", "description": "Supporting local businesses and economic development in the Geneva area.", "thumbnail_photo_id": None, "order": 2, "created_at": datetime.now(timezone.utc).isoformat()},
-            {"id": str(uuid.uuid4()), "title": "Ashtabula County", "url": "https://www.ashtabulacounty.us", "description": "Ashtabula County government services and information.", "thumbnail_photo_id": None, "order": 3, "created_at": datetime.now(timezone.utc).isoformat()},
-        ]
-        await db.resources.insert_many(resources)
-        logger.info("Sample resources seeded")
+async def seed_resources():
+    """Seed sample resources if collection is empty."""
+    if await db.resources.count_documents({}) > 0:
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()
+    resources = [
+        {"id": str(uuid.uuid4()), "title": "City of Geneva Official Website", "url": "https://www.genevaohio.gov", "description": "Official city government website with meeting agendas, ordinances, and municipal services.", "thumbnail_photo_id": None, "order": 1, "created_at": now_iso},
+        {"id": str(uuid.uuid4()), "title": "Geneva Area Chamber of Commerce", "url": "https://www.genevachamber.org", "description": "Supporting local businesses and economic development in the Geneva area.", "thumbnail_photo_id": None, "order": 2, "created_at": now_iso},
+        {"id": str(uuid.uuid4()), "title": "Ashtabula County", "url": "https://www.ashtabulacounty.us", "description": "Ashtabula County government services and information.", "thumbnail_photo_id": None, "order": 3, "created_at": now_iso},
+    ]
+    await db.resources.insert_many(resources)
+    logger.info("Sample resources seeded")
 
-    # Seed default site settings
+async def seed_site_settings():
+    """Seed default site settings if not present, or migrate old format."""
     if not await db.site_settings.find_one({"id": "main"}):
-        hero_id_1 = str(uuid.uuid4())
-        hero_id_2 = str(uuid.uuid4())
-        hero_id_3 = str(uuid.uuid4())
-        hero_id_4 = str(uuid.uuid4())
+        hero_id_1, hero_id_2, hero_id_3, hero_id_4 = [str(uuid.uuid4()) for _ in range(4)]
         await db.site_settings.insert_one({
             "id": "main",
             "hero_images": [
@@ -663,15 +652,7 @@ async def startup():
                 {"id": hero_id_3, "url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Community Gathering"},
                 {"id": hero_id_4, "url": "https://images.unsplash.com/photo-1761250027507-c0be614c0254?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Town Hall Meeting"}
             ],
-            "page_heroes": {
-                "home": hero_id_1,
-                "about": hero_id_2,
-                "blog": None,
-                "events": hero_id_3,
-                "resources": None,
-                "photos": None,
-                "contact": hero_id_4
-            },
+            "page_heroes": {"home": hero_id_1, "about": hero_id_2, "blog": None, "events": hero_id_3, "resources": None, "photos": None, "contact": hero_id_4},
             "about_content": "<p>Brad MacMichael has served the citizens of Geneva, Ohio as a City Councilman with dedication and a deep love for the community. Born and raised in Ashtabula County, Brad brings a genuine understanding of the values and needs that define small-town life.</p><p>With a background in community service and local governance, Brad focuses on practical solutions that improve everyday life for Geneva residents. From infrastructure improvements to supporting local businesses, his approach is rooted in listening, collaboration, and follow-through.</p><p>When not serving on the council, Brad enjoys exploring Geneva's beautiful parks, supporting local wineries, and spending time with family. He believes that the strength of a community lies in the connections between its people.</p>",
             "about_image_url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85",
             "events_intro": "<p>Stay informed about upcoming events in Geneva. From city council meetings to community celebrations, there is always something happening in our vibrant town.</p>",
@@ -682,18 +663,17 @@ async def startup():
             "updated_at": datetime.now(timezone.utc).isoformat()
         })
         logger.info("Default site settings seeded")
+        return
 
     # Migrate existing settings to new hero format if needed
     existing_settings = await db.site_settings.find_one({"id": "main"})
     if existing_settings and "page_heroes" not in existing_settings:
         hero_images = existing_settings.get("hero_images", [])
-        # Add IDs to hero images that don't have them
         migrated_heroes = []
         for img in hero_images:
             if "id" not in img:
                 img["id"] = str(uuid.uuid4())
             migrated_heroes.append(img)
-        # Add additional stock images to the pool
         stock_images = {
             "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0": "Geneva Downtown",
             "https://images.unsplash.com/photo-1654868537177-86c35bb6b226": "Community Gathering",
@@ -702,10 +682,7 @@ async def startup():
         existing_urls = {img["url"][:60] for img in migrated_heroes}
         for url_prefix, title in stock_images.items():
             if not any(url_prefix in eu for eu in existing_urls):
-                full_url = [img["url"] for img in hero_images if url_prefix in img["url"]]
-                if not full_url:
-                    migrated_heroes.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
-        # Set page_heroes with first image as home
+                migrated_heroes.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
         home_id = migrated_heroes[0]["id"] if migrated_heroes else None
         about_id = migrated_heroes[1]["id"] if len(migrated_heroes) > 1 else None
         events_id = migrated_heroes[2]["id"] if len(migrated_heroes) > 2 else None
@@ -714,14 +691,16 @@ async def startup():
         await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": migrated_heroes, "page_heroes": page_heroes}})
         logger.info("Migrated site settings to new hero image format")
 
-    # Init object storage
+def init_object_storage():
+    """Initialize Emergent Object Storage."""
     try:
         init_storage()
         logger.info("Object storage initialized")
     except Exception as e:
         logger.error(f"Object storage init failed: {e}")
 
-    # Write test credentials
+def write_test_credentials():
+    """Write admin credentials to file for testing agents."""
     try:
         os.makedirs("/app/memory", exist_ok=True)
         with open("/app/memory/test_credentials.md", "w") as f:
@@ -732,6 +711,18 @@ async def startup():
             f.write("## Auth Endpoints\n- POST /api/auth/login\n- POST /api/auth/logout\n- GET /api/auth/me\n- POST /api/auth/refresh\n")
     except Exception as e:
         logger.error(f"Failed to write test credentials: {e}")
+
+# ── Startup ──────────────────────────────────────────────────────────
+@app.on_event("startup")
+async def startup():
+    await create_indexes()
+    await seed_admin()
+    await seed_blogs()
+    await seed_events()
+    await seed_resources()
+    await seed_site_settings()
+    init_object_storage()
+    write_test_credentials()
 
 @app.on_event("shutdown")
 async def shutdown():

@@ -12,7 +12,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     axios.get(`${API}/admin/stats`, { withCredentials: true }).then(r => setStats(r.data)).catch(() => {});
     axios.get(`${API}/contacts`, { withCredentials: true }).then(r => setRecentContacts((r.data.contacts || []).slice(0, 5))).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const statCards = [
     { label: 'Blog Posts', value: stats?.blogs || 0, icon: FileText, to: '/admin/blogs', color: 'bg-brand-purple/10 text-brand-purple' },
