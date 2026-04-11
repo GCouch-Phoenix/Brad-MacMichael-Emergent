@@ -1,89 +1,690 @@
-from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, UploadFile, File, Form, Query
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from bson import ObjectId
+import os
+import logging
+import uuid
+import bcrypt
+import jwt
+import requests
+from datetime import datetime, timezone, timedelta
+from typing import List, Optional
+from pydantic import BaseModel, Field, ConfigDict
+import json
+
+# ── MongoDB ──────────────────────────────────────────────────────────
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# ── JWT Config ───────────────────────────────────────────────────────
+JWT_SECRET = os.environ['JWT_SECRET']
+JWT_ALGORITHM = "HS256"
 
-# Create a router with the /api prefix
+# ── Object Storage ───────────────────────────────────────────────────
+STORAGE_URL = "https://integrations.emergentagent.com/objstore/api/v1/storage"
+EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
+APP_NAME = "brad-macmichael"
+storage_key = None
+
+# ── Logging ──────────────────────────────────────────────────────────
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+# ── Auth Helpers ─────────────────────────────────────────────────────
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def verify_password(plain: str, hashed: str) -> bool:
+    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+
+def create_access_token(user_id: str, email: str) -> str:
+    payload = {"sub": user_id, "email": email, "exp": datetime.now(timezone.utc) + timedelta(minutes=60), "type": "access"}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def create_refresh_token(user_id: str) -> str:
+    payload = {"sub": user_id, "exp": datetime.now(timezone.utc) + timedelta(days=7), "type": "refresh"}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+async def get_current_user(request: Request) -> dict:
+    token = request.cookies.get("access_token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Invalid token type")
+        user = await db.users.find_one({"_id": ObjectId(payload["sub"])})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        user["_id"] = str(user["_id"])
+        user.pop("password_hash", None)
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+# ── Storage Helpers ──────────────────────────────────────────────────
+def init_storage():
+    global storage_key
+    if storage_key:
+        return storage_key
+    resp = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": EMERGENT_KEY}, timeout=30)
+    resp.raise_for_status()
+    storage_key = resp.json()["storage_key"]
+    return storage_key
+
+def put_object(path: str, data: bytes, content_type: str) -> dict:
+    key = init_storage()
+    resp = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key, "Content-Type": content_type}, data=data, timeout=120)
+    resp.raise_for_status()
+    return resp.json()
+
+def get_object(path: str):
+    key = init_storage()
+    resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
+    resp.raise_for_status()
+    return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+
+# ── App & Router ─────────────────────────────────────────────────────
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# ── Pydantic Models ──────────────────────────────────────────────────
+class LoginInput(BaseModel):
+    email: str
+    password: str
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+class BlogInput(BaseModel):
+    title: str
+    content: str = ""
+    excerpt: str = ""
+    tags: List[str] = []
+    featured_image: Optional[str] = None
+    gallery_id: Optional[str] = None
+    published: bool = True
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class EventInput(BaseModel):
+    title: str
+    date: str
+    time: str = ""
+    location: str = ""
+    details: str = ""
+    image_url: Optional[str] = None
 
-# Add your routes to the router instead of directly to app
+class GalleryInput(BaseModel):
+    title: str
+    date: str = ""
+    description: str = ""
+    photo_ids: List[str] = []
+
+class ResourceInput(BaseModel):
+    title: str
+    url: str
+    description: str = ""
+    thumbnail_photo_id: Optional[str] = None
+    order: int = 0
+
+class ContactInput(BaseModel):
+    name: str
+    phone: str = ""
+    message: str
+
+class SiteSettingsInput(BaseModel):
+    hero_images: Optional[List[dict]] = None
+    about_content: Optional[str] = None
+    about_image_url: Optional[str] = None
+    events_intro: Optional[str] = None
+    resources_intro: Optional[str] = None
+    contact_text: Optional[str] = None
+    contact_image_url: Optional[str] = None
+    contact_phone: Optional[str] = None
+
+# ── Auth Endpoints ───────────────────────────────────────────────────
+@api_router.post("/auth/login")
+async def login(data: LoginInput, response: Response):
+    email = data.email.strip().lower()
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(data.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    user_id = str(user["_id"])
+    access_token = create_access_token(user_id, email)
+    refresh_token = create_refresh_token(user_id)
+    response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=3600, path="/")
+    response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
+    return {"id": user_id, "email": user["email"], "name": user.get("name", ""), "role": user.get("role", "admin"), "token": access_token}
+
+@api_router.post("/auth/logout")
+async def logout(response: Response):
+    response.delete_cookie("access_token", path="/")
+    response.delete_cookie("refresh_token", path="/")
+    return {"message": "Logged out"}
+
+@api_router.get("/auth/me")
+async def get_me(request: Request):
+    user = await get_current_user(request)
+    return user
+
+@api_router.post("/auth/refresh")
+async def refresh_token(request: Request, response: Response):
+    token = request.cookies.get("refresh_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="No refresh token")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "refresh":
+            raise HTTPException(status_code=401, detail="Invalid token type")
+        user = await db.users.find_one({"_id": ObjectId(payload["sub"])})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        access_token = create_access_token(str(user["_id"]), user["email"])
+        response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=3600, path="/")
+        return {"token": access_token}
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+# ── Blog Endpoints ───────────────────────────────────────────────────
+@api_router.get("/blogs")
+async def list_blogs(tag: Optional[str] = None, limit: int = 50, skip: int = 0, published_only: bool = True):
+    query = {}
+    if published_only:
+        query["published"] = True
+    if tag:
+        query["tags"] = tag
+    blogs = await db.blogs.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    total = await db.blogs.count_documents(query)
+    return {"blogs": blogs, "total": total}
+
+@api_router.get("/blogs/{blog_id}")
+async def get_blog(blog_id: str):
+    blog = await db.blogs.find_one({"id": blog_id}, {"_id": 0})
+    if not blog:
+        raise HTTPException(status_code=404, detail="Blog not found")
+    return blog
+
+@api_router.post("/blogs")
+async def create_blog(data: BlogInput, request: Request):
+    await get_current_user(request)
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title": data.title,
+        "content": data.content,
+        "excerpt": data.excerpt or data.content[:200].replace('<', '').replace('>', '')[:150],
+        "tags": data.tags,
+        "featured_image": data.featured_image,
+        "gallery_id": data.gallery_id,
+        "published": data.published,
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.blogs.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.put("/blogs/{blog_id}")
+async def update_blog(blog_id: str, data: BlogInput, request: Request):
+    await get_current_user(request)
+    update = {
+        "title": data.title,
+        "content": data.content,
+        "excerpt": data.excerpt or data.content[:200].replace('<', '').replace('>', '')[:150],
+        "tags": data.tags,
+        "featured_image": data.featured_image,
+        "gallery_id": data.gallery_id,
+        "published": data.published,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    result = await db.blogs.update_one({"id": blog_id}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Blog not found")
+    blog = await db.blogs.find_one({"id": blog_id}, {"_id": 0})
+    return blog
+
+@api_router.delete("/blogs/{blog_id}")
+async def delete_blog(blog_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.blogs.delete_one({"id": blog_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Blog not found")
+    return {"message": "Blog deleted"}
+
+# ── Event Endpoints ──────────────────────────────────────────────────
+@api_router.get("/events")
+async def list_events(limit: int = 50, skip: int = 0):
+    events = await db.events.find({}, {"_id": 0}).sort("date", 1).skip(skip).limit(limit).to_list(limit)
+    total = await db.events.count_documents({})
+    return {"events": events, "total": total}
+
+@api_router.get("/events/{event_id}")
+async def get_event(event_id: str):
+    event = await db.events.find_one({"id": event_id}, {"_id": 0})
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return event
+
+@api_router.post("/events")
+async def create_event(data: EventInput, request: Request):
+    await get_current_user(request)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title": data.title,
+        "date": data.date,
+        "time": data.time,
+        "location": data.location,
+        "details": data.details,
+        "image_url": data.image_url,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.events.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.put("/events/{event_id}")
+async def update_event(event_id: str, data: EventInput, request: Request):
+    await get_current_user(request)
+    update = {
+        "title": data.title, "date": data.date, "time": data.time,
+        "location": data.location, "details": data.details, "image_url": data.image_url
+    }
+    result = await db.events.update_one({"id": event_id}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Event not found")
+    event = await db.events.find_one({"id": event_id}, {"_id": 0})
+    return event
+
+@api_router.delete("/events/{event_id}")
+async def delete_event(event_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.events.delete_one({"id": event_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return {"message": "Event deleted"}
+
+# ── Gallery Endpoints ────────────────────────────────────────────────
+@api_router.get("/galleries")
+async def list_galleries():
+    galleries = await db.galleries.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return {"galleries": galleries}
+
+@api_router.get("/galleries/{gallery_id}")
+async def get_gallery(gallery_id: str):
+    gallery = await db.galleries.find_one({"id": gallery_id}, {"_id": 0})
+    if not gallery:
+        raise HTTPException(status_code=404, detail="Gallery not found")
+    photos = []
+    if gallery.get("photo_ids"):
+        photos = await db.photos.find({"id": {"$in": gallery["photo_ids"]}, "is_deleted": False}, {"_id": 0}).to_list(200)
+    gallery["photos"] = photos
+    return gallery
+
+@api_router.post("/galleries")
+async def create_gallery(data: GalleryInput, request: Request):
+    await get_current_user(request)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title": data.title, "date": data.date,
+        "description": data.description, "photo_ids": data.photo_ids,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.galleries.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.put("/galleries/{gallery_id}")
+async def update_gallery(gallery_id: str, data: GalleryInput, request: Request):
+    await get_current_user(request)
+    update = {"title": data.title, "date": data.date, "description": data.description, "photo_ids": data.photo_ids}
+    result = await db.galleries.update_one({"id": gallery_id}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Gallery not found")
+    gallery = await db.galleries.find_one({"id": gallery_id}, {"_id": 0})
+    return gallery
+
+@api_router.delete("/galleries/{gallery_id}")
+async def delete_gallery(gallery_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.galleries.delete_one({"id": gallery_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Gallery not found")
+    return {"message": "Gallery deleted"}
+
+# ── Photo Endpoints ──────────────────────────────────────────────────
+@api_router.get("/photos")
+async def list_photos():
+    photos = await db.photos.find({"is_deleted": False}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return {"photos": photos}
+
+@api_router.post("/photos/upload")
+async def upload_photo(
+    request: Request,
+    file: UploadFile = File(...),
+    title: str = Form(""),
+    description: str = Form(""),
+    cutline: str = Form(""),
+    alt_text: str = Form("")
+):
+    await get_current_user(request)
+    ext = file.filename.split(".")[-1] if "." in file.filename else "bin"
+    storage_path = f"{APP_NAME}/photos/{uuid.uuid4()}.{ext}"
+    data = await file.read()
+    result = put_object(storage_path, data, file.content_type or "application/octet-stream")
+    photo_id = str(uuid.uuid4())
+    doc = {
+        "id": photo_id,
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": file.content_type or "application/octet-stream",
+        "title": title or file.filename,
+        "description": description,
+        "cutline": cutline,
+        "alt_text": alt_text,
+        "size": result.get("size", len(data)),
+        "is_deleted": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.photos.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/photos/{photo_id}/file")
+async def serve_photo(photo_id: str):
+    record = await db.photos.find_one({"id": photo_id, "is_deleted": False}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    try:
+        data, content_type = get_object(record["storage_path"])
+        return Response(content=data, media_type=record.get("content_type", content_type), headers={"Cache-Control": "public, max-age=86400"})
+    except Exception as e:
+        logger.error(f"Error serving photo {photo_id}: {e}")
+        raise HTTPException(status_code=500, detail="Error serving photo")
+
+@api_router.put("/photos/{photo_id}")
+async def update_photo(photo_id: str, request: Request):
+    await get_current_user(request)
+    body = await request.json()
+    update = {}
+    for field in ["title", "description", "cutline", "alt_text"]:
+        if field in body:
+            update[field] = body[field]
+    if not update:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    result = await db.photos.update_one({"id": photo_id, "is_deleted": False}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    photo = await db.photos.find_one({"id": photo_id}, {"_id": 0})
+    return photo
+
+@api_router.delete("/photos/{photo_id}")
+async def delete_photo(photo_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.photos.update_one({"id": photo_id}, {"$set": {"is_deleted": True}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    return {"message": "Photo deleted"}
+
+# ── Resource Endpoints ───────────────────────────────────────────────
+@api_router.get("/resources")
+async def list_resources():
+    resources = await db.resources.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+    return {"resources": resources}
+
+@api_router.post("/resources")
+async def create_resource(data: ResourceInput, request: Request):
+    await get_current_user(request)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "title": data.title, "url": data.url, "description": data.description,
+        "thumbnail_photo_id": data.thumbnail_photo_id, "order": data.order,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.resources.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.put("/resources/{resource_id}")
+async def update_resource(resource_id: str, data: ResourceInput, request: Request):
+    await get_current_user(request)
+    update = {"title": data.title, "url": data.url, "description": data.description,
+              "thumbnail_photo_id": data.thumbnail_photo_id, "order": data.order}
+    result = await db.resources.update_one({"id": resource_id}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    resource = await db.resources.find_one({"id": resource_id}, {"_id": 0})
+    return resource
+
+@api_router.delete("/resources/{resource_id}")
+async def delete_resource(resource_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.resources.delete_one({"id": resource_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Resource not found")
+    return {"message": "Resource deleted"}
+
+# ── Contact Endpoints ────────────────────────────────────────────────
+@api_router.post("/contacts")
+async def submit_contact(data: ContactInput):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": data.name, "phone": data.phone, "message": data.message,
+        "read": False, "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.contacts.insert_one(doc)
+    doc.pop("_id", None)
+    return {"message": "Message sent successfully", "id": doc["id"]}
+
+@api_router.get("/contacts")
+async def list_contacts(request: Request):
+    await get_current_user(request)
+    contacts = await db.contacts.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    total = await db.contacts.count_documents({})
+    unread = await db.contacts.count_documents({"read": False})
+    return {"contacts": contacts, "total": total, "unread": unread}
+
+@api_router.put("/contacts/{contact_id}/read")
+async def mark_contact_read(contact_id: str, request: Request):
+    await get_current_user(request)
+    result = await db.contacts.update_one({"id": contact_id}, {"$set": {"read": True}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    return {"message": "Marked as read"}
+
+# ── Site Settings Endpoints ──────────────────────────────────────────
+@api_router.get("/settings")
+async def get_settings():
+    settings = await db.site_settings.find_one({"id": "main"}, {"_id": 0})
+    if not settings:
+        return {}
+    return settings
+
+@api_router.put("/settings")
+async def update_settings(data: SiteSettingsInput, request: Request):
+    await get_current_user(request)
+    update = {}
+    for field, value in data.model_dump(exclude_none=True).items():
+        update[field] = value
+    update["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.site_settings.update_one({"id": "main"}, {"$set": update}, upsert=True)
+    settings = await db.site_settings.find_one({"id": "main"}, {"_id": 0})
+    return settings
+
+# ── Tags Endpoint ────────────────────────────────────────────────────
+BLOG_TAGS = ["City Events", "City Accomplishments", "What's Next", "Geneva Citizens", "Geneva Businesses", "General"]
+
+@api_router.get("/tags")
+async def get_tags():
+    return {"tags": BLOG_TAGS}
+
+# ── Dashboard Stats ──────────────────────────────────────────────────
+@api_router.get("/admin/stats")
+async def get_admin_stats(request: Request):
+    await get_current_user(request)
+    blogs = await db.blogs.count_documents({})
+    events = await db.events.count_documents({})
+    photos = await db.photos.count_documents({"is_deleted": False})
+    contacts = await db.contacts.count_documents({})
+    unread = await db.contacts.count_documents({"read": False})
+    galleries = await db.galleries.count_documents({})
+    resources = await db.resources.count_documents({})
+    return {"blogs": blogs, "events": events, "photos": photos, "contacts": contacts, "unread_contacts": unread, "galleries": galleries, "resources": resources}
+
+# ── Health Check ─────────────────────────────────────────────────────
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Councilman Brad MacMichael API", "status": "ok"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
+# ── Include Router & Middleware ──────────────────────────────────────
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=["*"],
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+# ── Startup ──────────────────────────────────────────────────────────
+@app.on_event("startup")
+async def startup():
+    # Indexes
+    await db.users.create_index("email", unique=True)
+    await db.blogs.create_index("id", unique=True)
+    await db.events.create_index("id", unique=True)
+    await db.galleries.create_index("id", unique=True)
+    await db.photos.create_index("id", unique=True)
+    await db.resources.create_index("id", unique=True)
+    await db.contacts.create_index("id", unique=True)
+
+    # Seed admin
+    admin_email = os.environ.get("ADMIN_EMAIL", "admin@example.com")
+    admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
+    existing = await db.users.find_one({"email": admin_email})
+    if existing is None:
+        await db.users.insert_one({
+            "email": admin_email, "password_hash": hash_password(admin_password),
+            "name": "Admin", "role": "admin", "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        logger.info(f"Admin user seeded: {admin_email}")
+    elif not verify_password(admin_password, existing["password_hash"]):
+        await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
+        logger.info("Admin password updated")
+
+    # Seed sample data if empty
+    if await db.blogs.count_documents({}) == 0:
+        now = datetime.now(timezone.utc)
+        blogs = [
+            {
+                "id": str(uuid.uuid4()), "title": "Welcome to Geneva: A Community Update",
+                "content": "<p>Nose of ripe cherries and cedar, on the palate a full-bodied warmth of community spirit. Geneva continues to grow and thrive, much like a fine vintage reaching its peak. Our downtown has seen remarkable improvements this season, with new businesses opening their doors and long-standing establishments finding renewed energy.</p><p>The city council has been working diligently on infrastructure improvements that will benefit residents for years to come. From road repairs to park enhancements, every project is aimed at making Geneva the best place to call home.</p><p>I invite you to stay connected and share your thoughts on how we can continue to improve our beloved community.</p>",
+                "excerpt": "Geneva continues to grow and thrive. Our downtown has seen remarkable improvements this season.",
+                "tags": ["General"], "featured_image": None, "gallery_id": None, "published": True,
+                "created_at": (now - timedelta(days=2)).isoformat(), "updated_at": (now - timedelta(days=2)).isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()), "title": "Downtown Revitalization: Phase One Complete",
+                "content": "<p>Like a well-aged Bordeaux, good things take time. Phase one of our downtown revitalization project has reached completion, and the results speak for themselves. New sidewalks, updated lighting, and beautified storefronts are transforming the heart of Geneva.</p><p>The project, which began last spring, involved collaboration between city officials, local business owners, and community volunteers. The tannins of hard work have mellowed into something truly beautiful.</p><h2>What's Been Accomplished</h2><ul><li>12 blocks of new sidewalks installed</li><li>Energy-efficient LED street lighting throughout downtown</li><li>New planters and seating areas along Main Street</li><li>Restored historic facades on 8 buildings</li></ul>",
+                "excerpt": "Phase one of our downtown revitalization project has reached completion with new sidewalks, lighting, and beautified storefronts.",
+                "tags": ["City Accomplishments"], "featured_image": None, "gallery_id": None, "published": True,
+                "created_at": (now - timedelta(days=5)).isoformat(), "updated_at": (now - timedelta(days=5)).isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()), "title": "Summer Events Coming to Geneva",
+                "content": "<p>The bouquet of summer is in the air, and Geneva has a full calendar of events to celebrate. From community festivals to outdoor concerts, there is something for every palate this season.</p><h2>Upcoming Highlights</h2><p>The annual Geneva Grape Jamboree returns bigger and better than ever. This year features expanded food vendor areas, a new craft market, and entertainment that pairs perfectly with our community spirit.</p><p>Mark your calendars and bring your family. These events are the vintage moments that make Geneva special.</p>",
+                "excerpt": "Geneva has a full calendar of summer events. From community festivals to outdoor concerts, something for everyone.",
+                "tags": ["City Events", "What's Next"], "featured_image": None, "gallery_id": None, "published": True,
+                "created_at": (now - timedelta(days=8)).isoformat(), "updated_at": (now - timedelta(days=8)).isoformat()
+            }
+        ]
+        await db.blogs.insert_many(blogs)
+        logger.info("Sample blogs seeded")
+
+    if await db.events.count_documents({}) == 0:
+        now = datetime.now(timezone.utc)
+        events = [
+            {
+                "id": str(uuid.uuid4()), "title": "City Council Meeting",
+                "date": (now + timedelta(days=7)).strftime("%Y-%m-%d"), "time": "7:00 PM",
+                "location": "Geneva City Hall, 44 N. Forest St.",
+                "details": "<p>Regular city council meeting. Open to the public. Agenda includes discussion on the parks improvement plan and budget review for Q3.</p>",
+                "image_url": None, "created_at": now.isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()), "title": "Community Park Cleanup Day",
+                "date": (now + timedelta(days=14)).strftime("%Y-%m-%d"), "time": "9:00 AM - 12:00 PM",
+                "location": "Geneva Township Park",
+                "details": "<p>Join your neighbors for a morning of park beautification. Gloves and bags provided. Light refreshments will be served. All ages welcome!</p>",
+                "image_url": None, "created_at": now.isoformat()
+            },
+            {
+                "id": str(uuid.uuid4()), "title": "Geneva Grape Jamboree",
+                "date": (now + timedelta(days=30)).strftime("%Y-%m-%d"), "time": "10:00 AM - 9:00 PM",
+                "location": "Downtown Geneva",
+                "details": "<p>Annual celebration of Geneva's grape heritage. Featuring live music, food vendors, craft market, grape stomping, and family activities throughout the day.</p>",
+                "image_url": None, "created_at": now.isoformat()
+            }
+        ]
+        await db.events.insert_many(events)
+        logger.info("Sample events seeded")
+
+    if await db.resources.count_documents({}) == 0:
+        resources = [
+            {"id": str(uuid.uuid4()), "title": "City of Geneva Official Website", "url": "https://www.genevaohio.gov", "description": "Official city government website with meeting agendas, ordinances, and municipal services.", "thumbnail_photo_id": None, "order": 1, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"id": str(uuid.uuid4()), "title": "Geneva Area Chamber of Commerce", "url": "https://www.genevachamber.org", "description": "Supporting local businesses and economic development in the Geneva area.", "thumbnail_photo_id": None, "order": 2, "created_at": datetime.now(timezone.utc).isoformat()},
+            {"id": str(uuid.uuid4()), "title": "Ashtabula County", "url": "https://www.ashtabulacounty.us", "description": "Ashtabula County government services and information.", "thumbnail_photo_id": None, "order": 3, "created_at": datetime.now(timezone.utc).isoformat()},
+        ]
+        await db.resources.insert_many(resources)
+        logger.info("Sample resources seeded")
+
+    # Seed default site settings
+    if not await db.site_settings.find_one({"id": "main"}):
+        await db.site_settings.insert_one({
+            "id": "main",
+            "hero_images": [
+                {"url": "https://images.unsplash.com/photo-1745928174599-8d3f6faf25c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Main Street", "active": True}
+            ],
+            "about_content": "<p>Brad MacMichael has served the citizens of Geneva, Ohio as a City Councilman with dedication and a deep love for the community. Born and raised in Ashtabula County, Brad brings a genuine understanding of the values and needs that define small-town life.</p><p>With a background in community service and local governance, Brad focuses on practical solutions that improve everyday life for Geneva residents. From infrastructure improvements to supporting local businesses, his approach is rooted in listening, collaboration, and follow-through.</p><p>When not serving on the council, Brad enjoys exploring Geneva's beautiful parks, supporting local wineries, and spending time with family. He believes that the strength of a community lies in the connections between its people.</p>",
+            "about_image_url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85",
+            "events_intro": "<p>Stay informed about upcoming events in Geneva. From city council meetings to community celebrations, there is always something happening in our vibrant town.</p>",
+            "resources_intro": "<p>A collection of useful links and resources for Geneva residents. These organizations and websites serve our community in various capacities.</p>",
+            "contact_text": "<p>I want to hear from you. Whether you have a question, concern, or idea for our community, please do not hesitate to reach out. Your voice matters in shaping the future of Geneva.</p>",
+            "contact_image_url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85",
+            "contact_phone": "(440) 555-0100",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+        logger.info("Default site settings seeded")
+
+    # Init object storage
+    try:
+        init_storage()
+        logger.info("Object storage initialized")
+    except Exception as e:
+        logger.error(f"Object storage init failed: {e}")
+
+    # Write test credentials
+    try:
+        os.makedirs("/app/memory", exist_ok=True)
+        with open("/app/memory/test_credentials.md", "w") as f:
+            f.write(f"# Test Credentials\n\n")
+            f.write(f"## Admin\n- Email: {os.environ.get('ADMIN_EMAIL', 'admin@example.com')}\n")
+            f.write(f"- Password: {os.environ.get('ADMIN_PASSWORD', 'admin123')}\n")
+            f.write(f"- Role: admin\n\n")
+            f.write(f"## Auth Endpoints\n- POST /api/auth/login\n- POST /api/auth/logout\n- GET /api/auth/me\n- POST /api/auth/refresh\n")
+    except Exception as e:
+        logger.error(f"Failed to write test credentials: {e}")
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown():
     client.close()

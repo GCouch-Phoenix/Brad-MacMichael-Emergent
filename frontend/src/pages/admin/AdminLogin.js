@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { Input } from '../../components/ui/input';
+import { Button } from '../../components/ui/button';
+
+export default function AdminLogin() {
+  const { login, user } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  if (user) { navigate('/admin', { replace: true }); return null; }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await login(email, password);
+      navigate('/admin', { replace: true });
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(e => e.msg || JSON.stringify(e)).join(' ') : 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-brand-white flex items-center justify-center px-6">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <h1 data-testid="admin-login-title" className="font-heading text-3xl font-light text-brand-text">Admin Login</h1>
+          <p className="font-body text-sm text-brand-text-muted mt-2">Councilman Brad MacMichael CMS</p>
+        </div>
+        <form data-testid="admin-login-form" onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.06)] p-8 space-y-5">
+          {error && <div data-testid="login-error" className="bg-red-50 text-red-600 font-body text-sm p-3 rounded-lg">{error}</div>}
+          <div>
+            <label className="font-body text-sm text-brand-text-muted mb-1 block">Email</label>
+            <Input data-testid="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@example.com" required />
+          </div>
+          <div>
+            <label className="font-body text-sm text-brand-text-muted mb-1 block">Password</label>
+            <Input data-testid="login-password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter password" required />
+          </div>
+          <Button data-testid="login-submit" type="submit" disabled={loading} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
+            {loading ? 'Signing in...' : 'Sign In'}
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+}
