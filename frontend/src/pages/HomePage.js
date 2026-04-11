@@ -12,7 +12,6 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 function WelcomeWidget({ settings }) {
   if (!settings?.welcome_heading && !settings?.welcome_content) return null;
   const imageUrl = settings.welcome_image_url;
-  const photoRepoMatch = imageUrl && imageUrl.includes('/api/photos/');
 
   return (
     <section data-testid="welcome-widget" className="px-8 md:px-16 lg:px-24 py-16 md:py-24 max-w-7xl mx-auto">
@@ -20,24 +19,24 @@ function WelcomeWidget({ settings }) {
         <div className="flex flex-col md:flex-row">
           {/* Image — 33% */}
           {imageUrl && (
-            <div className="md:w-1/3 shrink-0">
+            <div className="md:w-1/3 shrink-0 overflow-hidden">
               <img
                 src={imageUrl}
                 alt={settings.welcome_heading || 'Welcome'}
-                className="w-full h-full object-cover min-h-[280px] md:min-h-full"
+                className="w-full h-full object-cover min-h-[260px] md:min-h-full"
                 loading="lazy"
               />
             </div>
           )}
           {/* Content — 67% */}
-          <div className={`flex-1 p-8 md:p-12 lg:p-16 flex flex-col justify-center ${!imageUrl ? 'md:w-full' : ''}`}>
+          <div className={`flex-1 min-w-0 p-6 md:p-8 lg:p-10 flex flex-col justify-center ${!imageUrl ? 'md:w-full' : ''}`}>
             {settings.welcome_heading && (
-              <h2 data-testid="welcome-heading" className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-brand-text tracking-tight mb-6">
+              <h2 data-testid="welcome-heading" className="font-heading text-2xl sm:text-3xl lg:text-4xl font-normal text-brand-text tracking-tight mb-3">
                 {settings.welcome_heading}
               </h2>
             )}
             {settings.welcome_content && (
-              <div data-testid="welcome-content" className="blog-content font-body text-base text-brand-text leading-relaxed mb-8" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.welcome_content) }} />
+              <div data-testid="welcome-content" className="welcome-content font-body text-sm text-brand-text mb-4 overflow-hidden" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.welcome_content) }} />
             )}
             {settings.welcome_button_text && settings.welcome_button_link && (
               <div>

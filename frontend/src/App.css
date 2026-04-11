@@ -18,6 +18,12 @@
 .ql-toolbar.ql-snow { border-color: #E5E5EA; border-radius: 0.75rem 0.75rem 0 0; background: #F5F5F7; }
 .ql-container.ql-snow { border-color: #E5E5EA; border-radius: 0 0 0.75rem 0.75rem; }
 
+/* Welcome widget content — tighter than blog-content */
+.welcome-content p { margin-bottom: 0.4rem; line-height: 1.5; word-wrap: break-word; overflow-wrap: break-word; }
+.welcome-content p:last-child { margin-bottom: 0; }
+.welcome-content a { color: #996699; text-decoration: none; }
+.welcome-content a:hover { text-decoration: underline; }
+
 /* Blog content styles */
 .blog-content h1 { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600; margin-bottom: 0.75rem; color: #2E2E33; }
 .blog-content h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; color: #2E2E33; }
