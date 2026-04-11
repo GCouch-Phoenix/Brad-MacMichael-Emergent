@@ -83,6 +83,13 @@ export default function AdminSettings() {
         </TabsContent>
       </Tabs>
 
+      {/* Bottom Save Button */}
+      <div className="flex justify-end mt-8">
+        <Button data-testid="save-settings-btn-bottom" onClick={data.handleSave} disabled={data.saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
+          <Save size={18} className="mr-2" /> {data.saving ? 'Saving...' : 'Save All'}
+        </Button>
+      </div>
+
       {/* Photo Picker Dialogs */}
       <PhotoPickerDialog
         open={showPhotoPicker}
