@@ -35,6 +35,9 @@
 .blog-content a { color: #996699; text-decoration: none; }
 .blog-content a:hover { text-decoration: underline; }
 .blog-content img { max-width: 100%; height: auto; border-radius: 0.5rem; margin: 1rem 0; }
+.blog-content img[style*="float: left"], .blog-content img.align-left { float: left; width: 33%; margin: 0 1.5rem 1rem 0; border-radius: 0.5rem; }
+.blog-content img[style*="float: right"], .blog-content img.align-right { float: right; width: 33%; margin: 0 0 1rem 1.5rem; border-radius: 0.5rem; }
+.blog-content p::after { content: ''; display: table; clear: both; }
 
 /* Page transition */
 .page-enter { opacity: 0; transform: translateY(8px); }
