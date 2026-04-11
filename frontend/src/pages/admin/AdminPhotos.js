@@ -141,17 +141,21 @@ export default function AdminPhotos() {
               <Upload size={18} className="mr-2" /> Upload Photo
             </Button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             {photos.map(photo => (
-              <div key={photo.id} className="group relative rounded-xl overflow-hidden shadow-[0_2px_8px_rgb(0,0,0,0.06)]">
-                <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover" loading="lazy" />
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-2">
-                  <div className="flex-1">
-                    <p className="text-white text-xs font-body truncate">{photo.title}</p>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openEditPhoto(photo)} className="text-white hover:text-brand-purple-light p-1 h-auto" data-testid={`edit-photo-${photo.id}`}><Pencil size={14} /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDeletePhoto(photo.id)} className="text-white hover:text-red-400 p-1 h-auto"><Trash2 size={14} /></Button>
+              <div key={photo.id} className="rounded-xl overflow-hidden shadow-[0_2px_8px_rgb(0,0,0,0.06)] bg-white border border-brand-border">
+                <div className="aspect-square overflow-hidden">
+                  <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full h-full object-cover" loading="lazy" />
+                </div>
+                <div className="p-3">
+                  <p className="font-body text-xs font-medium text-brand-text truncate mb-2">{photo.title || 'Untitled'}</p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => openEditPhoto(photo)} className="flex-1 font-body text-xs h-8" data-testid={`edit-photo-${photo.id}`}>
+                      <Pencil size={12} className="mr-1" /> Edit
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleDeletePhoto(photo.id)} className="font-body text-xs h-8 text-red-500 hover:text-red-600 hover:border-red-300">
+                      <Trash2 size={12} />
+                    </Button>
                   </div>
                 </div>
               </div>
