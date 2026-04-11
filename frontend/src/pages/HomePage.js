@@ -36,7 +36,7 @@ function WelcomeWidget({ settings }) {
               </h2>
             )}
             {settings.welcome_content && (
-              <div data-testid="welcome-content" className="welcome-content font-body text-sm text-brand-text mb-4 overflow-hidden" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.welcome_content) }} />
+              <div data-testid="welcome-content" className="welcome-content font-body text-base text-brand-text mb-4 overflow-hidden" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.welcome_content) }} />
             )}
             {settings.welcome_button_text && settings.welcome_button_link && (
               <div>
