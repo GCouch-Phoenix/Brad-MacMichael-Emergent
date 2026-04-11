@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -11,13 +12,24 @@ export default function AboutPage() {
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
   }, []);
 
+  const heroUrl = getPageHeroUrl(settings, 'about');
+
   return (
     <div data-testid="about-page">
-      <HeroSection
-        imageUrl={settings?.about_image_url}
-        title="About Brad"
-        subtitle="Dedicated to serving Geneva, Ohio with integrity and passion"
-      />
+      {heroUrl && (
+        <HeroSection
+          imageUrl={heroUrl}
+          title="About Brad"
+          subtitle="Dedicated to serving Geneva, Ohio with integrity and passion"
+        />
+      )}
+      {!heroUrl && (
+        <div className="bg-[#D1D1D6]/30 px-8 md:px-16 lg:px-24 py-12 md:py-16">
+          <div className="max-w-7xl mx-auto">
+            <h1 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight">About Brad</h1>
+          </div>
+        </div>
+      )}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-16 md:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 lg:gap-16">
           <div className="lg:col-span-3">

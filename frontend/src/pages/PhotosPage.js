@@ -3,6 +3,8 @@ import axios from 'axios';
 import { X, Calendar } from 'lucide-react';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { format } from 'date-fns';
+import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -10,8 +12,10 @@ export default function PhotosPage() {
   const [galleries, setGalleries] = useState([]);
   const [selectedGallery, setSelectedGallery] = useState(null);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  const [settings, setSettings] = useState(null);
 
   useEffect(() => {
+    axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
     axios.get(`${API}/galleries`).then(async r => {
       const gals = r.data.galleries || [];
       const enriched = await Promise.all(gals.map(async g => {
@@ -28,9 +32,10 @@ export default function PhotosPage() {
 
   return (
     <div data-testid="photos-page">
+      {(() => { const heroUrl = getPageHeroUrl(settings, 'photos'); return heroUrl ? <HeroSection imageUrl={heroUrl} title="Photos" subtitle="Capturing moments from our community" /> : null; })()}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
-        <h1 data-testid="photos-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Photos</h1>
-        <p className="font-body text-base md:text-lg text-brand-text-muted mb-10">Capturing moments from our community</p>
+        {!getPageHeroUrl(settings, 'photos') && <h1 data-testid="photos-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Photos</h1>}
+        {!getPageHeroUrl(settings, 'photos') && <p className="font-body text-base md:text-lg text-brand-text-muted mb-10">Capturing moments from our community</p>}
 
         {galleries.length === 0 && (
           <p className="text-center font-body text-brand-text-muted py-16">No photo galleries yet.</p>

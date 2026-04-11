@@ -5,6 +5,7 @@ import { Calendar, MapPin, Clock, ArrowRight, Tag } from 'lucide-react';
 import HeroSection from '../components/HeroSection';
 import { Badge } from '../components/ui/badge';
 import { format } from 'date-fns';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -19,12 +20,12 @@ export default function HomePage() {
     axios.get(`${API}/blogs?limit=2`).then(r => setBlogs(r.data.blogs?.slice(0, 2) || [])).catch(() => {});
   }, []);
 
-  const heroImage = settings?.hero_images?.find(h => h.active)?.url;
+  const heroUrl = getPageHeroUrl(settings, 'home');
 
   return (
     <div data-testid="home-page">
       <HeroSection
-        imageUrl={heroImage}
+        imageUrl={heroUrl}
         title="Serving Geneva, Ohio"
         subtitle="Building a stronger community through transparency, dedication, and civic engagement."
       />

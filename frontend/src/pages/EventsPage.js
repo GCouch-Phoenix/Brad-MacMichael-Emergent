@@ -3,6 +3,8 @@ import axios from 'axios';
 import { Calendar as CalIcon, MapPin, Clock } from 'lucide-react';
 import { Calendar } from '../components/ui/calendar';
 import { format } from 'date-fns';
+import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -21,10 +23,13 @@ export default function EventsPage() {
     ? events.filter(e => e.date === format(selectedDate, 'yyyy-MM-dd'))
     : events;
 
+  const heroUrl = getPageHeroUrl(settings, 'events');
+
   return (
     <div data-testid="events-page">
+      {heroUrl && <HeroSection imageUrl={heroUrl} title="Events" subtitle="Stay informed about what's happening in Geneva" />}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
-        <h1 data-testid="events-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Events</h1>
+        {!heroUrl && <h1 data-testid="events-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Events</h1>}
         {settings?.events_intro && (
           <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: settings.events_intro }} />
         )}

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Plus, Trash2, Image as ImageIcon } from 'lucide-react';
+import { Save, Plus, Trash2, Image as ImageIcon, CheckCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { Textarea } from '../../components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
 import ReactQuill from 'react-quill-new';
@@ -13,12 +13,23 @@ import 'react-quill-new/dist/quill.snow.css';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const quillModules = { toolbar: [[{ header: [1, 2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link'], ['clean']] };
 
+const PAGES = [
+  { key: 'home', label: 'Home', required: true },
+  { key: 'about', label: 'About Brad', required: false },
+  { key: 'blog', label: 'Blog', required: false },
+  { key: 'events', label: 'Events', required: false },
+  { key: 'resources', label: 'Resources', required: false },
+  { key: 'photos', label: 'Photos', required: false },
+  { key: 'contact', label: 'Contact Brad', required: false },
+];
+
 export default function AdminSettings() {
   const [settings, setSettings] = useState({
-    hero_images: [], about_content: '', about_image_url: '', events_intro: '', resources_intro: '', contact_text: '', contact_image_url: '', contact_phone: ''
+    hero_images: [], page_heroes: {}, about_content: '', about_image_url: '', events_intro: '', resources_intro: '', contact_text: '', contact_image_url: '', contact_phone: ''
   });
   const [saving, setSaving] = useState(false);
   const [newHeroUrl, setNewHeroUrl] = useState('');
+  const [newHeroTitle, setNewHeroTitle] = useState('');
 
   useEffect(() => {
     axios.get(`${API}/settings`, { withCredentials: true }).then(r => {
@@ -35,28 +46,51 @@ export default function AdminSettings() {
     finally { setSaving(false); }
   };
 
+  // Hero image pool management
   const addHeroImage = () => {
     if (!newHeroUrl.trim()) return;
+    const newId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
     setSettings(prev => ({
       ...prev,
-      hero_images: [...(prev.hero_images || []), { url: newHeroUrl, title: '', active: (prev.hero_images || []).length === 0 }]
+      hero_images: [...(prev.hero_images || []), { id: newId, url: newHeroUrl.trim(), title: newHeroTitle.trim() || 'Untitled' }]
     }));
     setNewHeroUrl('');
+    setNewHeroTitle('');
   };
 
-  const removeHeroImage = (index) => {
+  const removeHeroImage = (id) => {
+    const assignedPages = PAGES.filter(p => (settings.page_heroes || {})[p.key] === id).map(p => p.label);
+    if (assignedPages.length > 0) {
+      toast.error(`This image is assigned to: ${assignedPages.join(', ')}. Unassign it first.`);
+      return;
+    }
     setSettings(prev => ({
       ...prev,
-      hero_images: (prev.hero_images || []).filter((_, i) => i !== index)
+      hero_images: (prev.hero_images || []).filter(img => img.id !== id)
     }));
   };
 
-  const setActiveHero = (index) => {
+  const updateHeroTitle = (id, title) => {
     setSettings(prev => ({
       ...prev,
-      hero_images: (prev.hero_images || []).map((img, i) => ({ ...img, active: i === index }))
+      hero_images: (prev.hero_images || []).map(img => img.id === id ? { ...img, title } : img)
     }));
   };
+
+  // Page assignment management
+  const assignHeroToPage = (pageKey, heroId) => {
+    setSettings(prev => ({
+      ...prev,
+      page_heroes: { ...(prev.page_heroes || {}), [pageKey]: heroId === 'none' ? null : heroId }
+    }));
+  };
+
+  const getAssignedPages = (heroId) => {
+    return PAGES.filter(p => (settings.page_heroes || {})[p.key] === heroId).map(p => p.label);
+  };
+
+  const heroImages = settings.hero_images || [];
+  const pageHeroes = settings.page_heroes || {};
 
   return (
     <div data-testid="admin-settings">
@@ -79,28 +113,101 @@ export default function AdminSettings() {
 
         {/* Hero Images */}
         <TabsContent value="hero">
-          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-4">
-            <h3 className="font-body text-sm font-medium text-brand-text">Hero Images</h3>
-            <div className="space-y-3">
-              {(settings.hero_images || []).map((img, i) => (
-                <div key={i} className="flex items-center gap-4 p-3 rounded-xl border border-brand-border">
-                  <img src={img.url} alt="" className="w-20 h-14 object-cover rounded-lg" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-body text-xs text-brand-text-muted truncate">{img.url}</p>
-                  </div>
-                  <button
-                    onClick={() => setActiveHero(i)}
-                    className={`font-body text-xs px-3 py-1 rounded-full ${img.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 hover:bg-brand-purple/10 hover:text-brand-purple'}`}
-                  >
-                    {img.active ? 'Active' : 'Set Active'}
-                  </button>
-                  <Button variant="ghost" size="sm" onClick={() => removeHeroImage(i)} className="text-red-500 p-1 h-auto"><Trash2 size={14} /></Button>
-                </div>
-              ))}
+          <div className="space-y-8">
+            {/* Page Assignments */}
+            <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)]">
+              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Page Hero Assignments</h3>
+              <p className="font-body text-xs text-brand-text-muted mb-5">Assign a hero image to each page. Home is required; all others are optional.</p>
+              <div className="space-y-4">
+                {PAGES.map(page => {
+                  const assignedHero = heroImages.find(h => h.id === pageHeroes[page.key]);
+                  return (
+                    <div key={page.key} data-testid={`page-hero-${page.key}`} className="flex items-center gap-4 p-3 rounded-xl border border-brand-border hover:border-brand-purple/30 transition-colors">
+                      {/* Thumbnail preview */}
+                      <div className="w-20 h-14 rounded-lg overflow-hidden bg-brand-gray/30 shrink-0">
+                        {assignedHero ? (
+                          <img src={assignedHero.url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <ImageIcon size={16} className="text-brand-text-muted/40" />
+                          </div>
+                        )}
+                      </div>
+                      {/* Page name */}
+                      <div className="w-32 shrink-0">
+                        <span className="font-body text-sm font-medium text-brand-text">{page.label}</span>
+                        {page.required && <span className="font-body text-xs text-red-500 ml-1">*</span>}
+                      </div>
+                      {/* Selector */}
+                      <div className="flex-1">
+                        <Select value={pageHeroes[page.key] || 'none'} onValueChange={(val) => assignHeroToPage(page.key, val)}>
+                          <SelectTrigger className="font-body text-sm">
+                            <SelectValue placeholder="No hero image" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {!page.required && <SelectItem value="none" className="font-body text-sm">None (no hero image)</SelectItem>}
+                            {heroImages.map(img => (
+                              <SelectItem key={img.id} value={img.id} className="font-body text-sm">
+                                {img.title || 'Untitled'}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1" />
-              <Button onClick={addHeroImage} variant="outline" className="font-body"><Plus size={16} className="mr-1" /> Add</Button>
+
+            {/* Hero Image Library */}
+            <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)]">
+              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Hero Image Library</h3>
+              <p className="font-body text-xs text-brand-text-muted mb-5">Manage the pool of available hero images. Add images by URL.</p>
+
+              {/* Image grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                {heroImages.map(img => {
+                  const assignedPages = getAssignedPages(img.id);
+                  return (
+                    <div key={img.id} data-testid={`hero-image-${img.id}`} className="rounded-xl border border-brand-border overflow-hidden group">
+                      <div className="aspect-video relative">
+                        <img src={img.url} alt={img.title} className="w-full h-full object-cover" />
+                        {assignedPages.length > 0 && (
+                          <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                            {assignedPages.map(p => (
+                              <span key={p} className="bg-brand-purple/90 text-white text-[10px] font-body px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <CheckCircle size={10} />{p}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-3">
+                        <Input
+                          value={img.title || ''}
+                          onChange={e => updateHeroTitle(img.id, e.target.value)}
+                          className="font-body text-xs mb-2 h-8"
+                          placeholder="Image title"
+                        />
+                        <div className="flex items-center justify-between">
+                          <span className="font-body text-[10px] text-brand-text-muted truncate flex-1 mr-2">{img.url.substring(0, 40)}...</span>
+                          <Button variant="ghost" size="sm" onClick={() => removeHeroImage(img.id)} className="text-red-500 hover:text-red-600 p-1 h-auto" data-testid={`remove-hero-${img.id}`}>
+                            <Trash2 size={14} />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Add new image */}
+              <div className="flex gap-2">
+                <Input value={newHeroTitle} onChange={e => setNewHeroTitle(e.target.value)} placeholder="Image title" className="w-48 font-body" />
+                <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1 font-body" />
+                <Button onClick={addHeroImage} variant="outline" className="font-body shrink-0" data-testid="add-hero-image-btn"><Plus size={16} className="mr-1" /> Add</Button>
+              </div>
             </div>
           </div>
         </TabsContent>
@@ -108,10 +215,6 @@ export default function AdminSettings() {
         {/* About Page */}
         <TabsContent value="about">
           <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-4">
-            <div>
-              <label className="font-body text-sm text-brand-text-muted mb-1 block">About Page Image URL</label>
-              <Input value={settings.about_image_url || ''} onChange={e => setSettings({ ...settings, about_image_url: e.target.value })} placeholder="Image URL" />
-            </div>
             <div>
               <label className="font-body text-sm text-brand-text-muted mb-1 block">About Content</label>
               <ReactQuill theme="snow" value={settings.about_content || ''} onChange={val => setSettings({ ...settings, about_content: val })} modules={quillModules} />
@@ -142,10 +245,6 @@ export default function AdminSettings() {
         {/* Contact Page */}
         <TabsContent value="contact">
           <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-4">
-            <div>
-              <label className="font-body text-sm text-brand-text-muted mb-1 block">Contact Page Image URL</label>
-              <Input value={settings.contact_image_url || ''} onChange={e => setSettings({ ...settings, contact_image_url: e.target.value })} placeholder="Image URL" />
-            </div>
             <div>
               <label className="font-body text-sm text-brand-text-muted mb-1 block">Phone Number</label>
               <Input value={settings.contact_phone || ''} onChange={e => setSettings({ ...settings, contact_phone: e.target.value })} placeholder="(440) 555-0000" />

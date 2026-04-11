@@ -6,6 +6,8 @@ import { Textarea } from '../components/ui/textarea';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
 import { Toaster } from '../components/ui/sonner';
+import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -36,11 +38,14 @@ export default function ContactPage() {
     }
   };
 
+  const heroUrl = getPageHeroUrl(settings, 'contact');
+
   return (
     <div data-testid="contact-page">
       <Toaster position="top-right" />
+      {heroUrl && <HeroSection imageUrl={heroUrl} title="Contact Brad" subtitle="Your voice matters in shaping the future of Geneva" />}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
-        <h1 data-testid="contact-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Contact Brad</h1>
+        {!heroUrl && <h1 data-testid="contact-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Contact Brad</h1>}
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 mt-10">
           {/* Left: Info */}

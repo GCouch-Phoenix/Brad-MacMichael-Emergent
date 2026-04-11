@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { ExternalLink } from 'lucide-react';
+import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -13,10 +15,13 @@ export default function ResourcesPage() {
     axios.get(`${API}/resources`).then(r => setResources(r.data.resources || [])).catch(() => {});
   }, []);
 
+  const heroUrl = getPageHeroUrl(settings, 'resources');
+
   return (
     <div data-testid="resources-page">
+      {heroUrl && <HeroSection imageUrl={heroUrl} title="Resources" subtitle="Useful links for Geneva residents" />}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
-        <h1 data-testid="resources-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Resources</h1>
+        {!heroUrl && <h1 data-testid="resources-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Resources</h1>}
         {settings?.resources_intro && (
           <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: settings.resources_intro }} />
         )}

@@ -4,6 +4,8 @@ import axios from 'axios';
 import { Tag, ArrowRight, Calendar } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { format } from 'date-fns';
+import HeroSection from '../components/HeroSection';
+import { getPageHeroUrl } from '../utils/heroUtils';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -13,9 +15,11 @@ export default function BlogPage() {
   const [activeTag, setActiveTag] = useState(null);
   const [showAll, setShowAll] = useState(false);
   const [total, setTotal] = useState(0);
+  const [settings, setSettings] = useState(null);
 
   useEffect(() => {
     axios.get(`${API}/tags`).then(r => setTags(r.data.tags || [])).catch(() => {});
+    axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -30,9 +34,10 @@ export default function BlogPage() {
 
   return (
     <div data-testid="blog-page">
+      {(() => { const heroUrl = getPageHeroUrl(settings, 'blog'); return heroUrl ? <HeroSection imageUrl={heroUrl} title="Blog" subtitle="Thoughts, updates, and news from Councilman MacMichael" /> : null; })()}
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
-        <h1 data-testid="blog-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Blog</h1>
-        <p className="font-body text-base md:text-lg text-brand-text-muted mb-10">Thoughts, updates, and news from Councilman MacMichael</p>
+        {!getPageHeroUrl(settings, 'blog') && <h1 data-testid="blog-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Blog</h1>}
+        {!getPageHeroUrl(settings, 'blog') && <p className="font-body text-base md:text-lg text-brand-text-muted mb-10">Thoughts, updates, and news from Councilman MacMichael</p>}
 
         {/* Tag Filter */}
         <div data-testid="tag-filter" className="flex flex-wrap gap-2 mb-10">

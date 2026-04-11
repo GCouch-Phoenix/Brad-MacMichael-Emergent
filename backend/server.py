@@ -144,6 +144,7 @@ class ContactInput(BaseModel):
 
 class SiteSettingsInput(BaseModel):
     hero_images: Optional[List[dict]] = None
+    page_heroes: Optional[dict] = None
     about_content: Optional[str] = None
     about_image_url: Optional[str] = None
     events_intro: Optional[str] = None
@@ -650,11 +651,27 @@ async def startup():
 
     # Seed default site settings
     if not await db.site_settings.find_one({"id": "main"}):
+        hero_id_1 = str(uuid.uuid4())
+        hero_id_2 = str(uuid.uuid4())
+        hero_id_3 = str(uuid.uuid4())
+        hero_id_4 = str(uuid.uuid4())
         await db.site_settings.insert_one({
             "id": "main",
             "hero_images": [
-                {"url": "https://images.unsplash.com/photo-1745928174599-8d3f6faf25c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Main Street", "active": True}
+                {"id": hero_id_1, "url": "https://images.unsplash.com/photo-1745928174599-8d3f6faf25c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Main Street"},
+                {"id": hero_id_2, "url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Downtown"},
+                {"id": hero_id_3, "url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Community Gathering"},
+                {"id": hero_id_4, "url": "https://images.unsplash.com/photo-1761250027507-c0be614c0254?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Town Hall Meeting"}
             ],
+            "page_heroes": {
+                "home": hero_id_1,
+                "about": hero_id_2,
+                "blog": None,
+                "events": hero_id_3,
+                "resources": None,
+                "photos": None,
+                "contact": hero_id_4
+            },
             "about_content": "<p>Brad MacMichael has served the citizens of Geneva, Ohio as a City Councilman with dedication and a deep love for the community. Born and raised in Ashtabula County, Brad brings a genuine understanding of the values and needs that define small-town life.</p><p>With a background in community service and local governance, Brad focuses on practical solutions that improve everyday life for Geneva residents. From infrastructure improvements to supporting local businesses, his approach is rooted in listening, collaboration, and follow-through.</p><p>When not serving on the council, Brad enjoys exploring Geneva's beautiful parks, supporting local wineries, and spending time with family. He believes that the strength of a community lies in the connections between its people.</p>",
             "about_image_url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85",
             "events_intro": "<p>Stay informed about upcoming events in Geneva. From city council meetings to community celebrations, there is always something happening in our vibrant town.</p>",
@@ -665,6 +682,37 @@ async def startup():
             "updated_at": datetime.now(timezone.utc).isoformat()
         })
         logger.info("Default site settings seeded")
+
+    # Migrate existing settings to new hero format if needed
+    existing_settings = await db.site_settings.find_one({"id": "main"})
+    if existing_settings and "page_heroes" not in existing_settings:
+        hero_images = existing_settings.get("hero_images", [])
+        # Add IDs to hero images that don't have them
+        migrated_heroes = []
+        for img in hero_images:
+            if "id" not in img:
+                img["id"] = str(uuid.uuid4())
+            migrated_heroes.append(img)
+        # Add additional stock images to the pool
+        stock_images = {
+            "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0": "Geneva Downtown",
+            "https://images.unsplash.com/photo-1654868537177-86c35bb6b226": "Community Gathering",
+            "https://images.unsplash.com/photo-1761250027507-c0be614c0254": "Town Hall Meeting",
+        }
+        existing_urls = {img["url"][:60] for img in migrated_heroes}
+        for url_prefix, title in stock_images.items():
+            if not any(url_prefix in eu for eu in existing_urls):
+                full_url = [img["url"] for img in hero_images if url_prefix in img["url"]]
+                if not full_url:
+                    migrated_heroes.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
+        # Set page_heroes with first image as home
+        home_id = migrated_heroes[0]["id"] if migrated_heroes else None
+        about_id = migrated_heroes[1]["id"] if len(migrated_heroes) > 1 else None
+        events_id = migrated_heroes[2]["id"] if len(migrated_heroes) > 2 else None
+        contact_id = migrated_heroes[3]["id"] if len(migrated_heroes) > 3 else None
+        page_heroes = {"home": home_id, "about": about_id, "blog": None, "events": events_id, "resources": None, "photos": None, "contact": contact_id}
+        await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": migrated_heroes, "page_heroes": page_heroes}})
+        logger.info("Migrated site settings to new hero image format")
 
     # Init object storage
     try:
