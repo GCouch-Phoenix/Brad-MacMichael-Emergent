@@ -3,11 +3,8 @@ import { Plus, Trash2, Image as ImageIcon, CheckCircle, FolderOpen } from 'lucid
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import RichTextEditor from '../../components/RichTextEditor';
 import { PAGES } from './useSettingsData';
-
-const quillModules = { toolbar: [[{ header: [1, 2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'image'], ['clean']] };
 
 export function WelcomeTab({ settings, updateField, loadRepoPhotos, onOpenWelcomePhotoPicker }) {
   return (
@@ -22,7 +19,7 @@ export function WelcomeTab({ settings, updateField, loadRepoPhotos, onOpenWelcom
       </div>
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-1 block">Content</label>
-        <ReactQuill theme="snow" value={settings.welcome_content || ''} onChange={val => updateField('welcome_content', val)} modules={quillModules} placeholder="Write your welcome message..." />
+        <RichTextEditor value={settings.welcome_content || ''} onChange={val => updateField('welcome_content', val)} placeholder="Write your welcome message..." />
       </div>
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-2 block">Image</label>
@@ -165,7 +162,7 @@ export function PageContentTab({ label, field, settings, updateField }) {
     <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-4">
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-1 block">{label}</label>
-        <ReactQuill theme="snow" value={settings[field] || ''} onChange={val => updateField(field, val)} modules={quillModules} />
+        <RichTextEditor value={settings[field] || ''} onChange={val => updateField(field, val)} />
       </div>
     </div>
   );
@@ -180,7 +177,7 @@ export function ContactTab({ settings, updateField }) {
       </div>
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-1 block">Contact Page Text</label>
-        <ReactQuill theme="snow" value={settings.contact_text || ''} onChange={val => updateField('contact_text', val)} modules={quillModules} />
+        <RichTextEditor value={settings.contact_text || ''} onChange={val => updateField('contact_text', val)} />
       </div>
     </div>
   );

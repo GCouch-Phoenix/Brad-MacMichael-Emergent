@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Plus, Edit, Trash2, Eye, EyeOff } from 'lucide-react';
+import { Plus, Edit, Trash2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
@@ -8,22 +8,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Switch } from '../../components/ui/switch';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import RichTextEditor from '../../components/RichTextEditor';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const ALL_TAGS = ["City Events", "City Accomplishments", "What's Next", "Geneva Citizens", "Geneva Businesses", "General"];
-
-const quillModules = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ['bold', 'italic', 'underline'],
-    [{ list: 'ordered' }, { list: 'bullet' }],
-    ['link', 'image'],
-    ['clean']
-  ]
-};
-const quillFormats = ['header', 'bold', 'italic', 'underline', 'list', 'link', 'image'];
 
 export default function AdminBlogs() {
   const [blogs, setBlogs] = useState([]);
@@ -148,7 +136,7 @@ export default function AdminBlogs() {
             </div>
             <div>
               <label className="font-body text-sm text-brand-text-muted mb-1 block">Content</label>
-              <ReactQuill theme="snow" value={form.content} onChange={(val) => setForm({ ...form, content: val })} modules={quillModules} formats={quillFormats} placeholder="Write your blog post..." />
+              <RichTextEditor value={form.content} onChange={(val) => setForm({ ...form, content: val })} placeholder="Write your blog post..." />
             </div>
             <div className="flex items-center gap-3">
               <Switch checked={form.published} onCheckedChange={(val) => setForm({ ...form, published: val })} data-testid="blog-published-toggle" />
