@@ -32,6 +32,7 @@ export default function AdminSettings() {
   const [newHeroUrl, setNewHeroUrl] = useState('');
   const [newHeroTitle, setNewHeroTitle] = useState('');
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
+  const [showWelcomePhotoPicker, setShowWelcomePhotoPicker] = useState(false);
   const [repoPhotos, setRepoPhotos] = useState([]);
 
   useEffect(() => {
@@ -131,14 +132,58 @@ export default function AdminSettings() {
         </Button>
       </div>
 
-      <Tabs defaultValue="hero">
+      <Tabs defaultValue="welcome">
         <TabsList className="mb-6 flex-wrap">
+          <TabsTrigger value="welcome" className="font-body">Welcome Widget</TabsTrigger>
           <TabsTrigger value="hero" className="font-body">Hero Images</TabsTrigger>
           <TabsTrigger value="about" className="font-body">About Page</TabsTrigger>
           <TabsTrigger value="events" className="font-body">Events Page</TabsTrigger>
           <TabsTrigger value="resources" className="font-body">Resources Page</TabsTrigger>
           <TabsTrigger value="contact" className="font-body">Contact Page</TabsTrigger>
         </TabsList>
+
+        {/* Welcome Widget */}
+        <TabsContent value="welcome">
+          <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-5">
+            <div>
+              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Homepage Welcome Widget</h3>
+              <p className="font-body text-xs text-brand-text-muted mb-4">This section appears between the hero image and Upcoming Events on the homepage.</p>
+            </div>
+            <div>
+              <label className="font-body text-sm text-brand-text-muted mb-1 block">Heading</label>
+              <Input data-testid="welcome-heading-input" value={settings.welcome_heading || ''} onChange={e => setSettings({ ...settings, welcome_heading: e.target.value })} placeholder="Welcome to Geneva" />
+            </div>
+            <div>
+              <label className="font-body text-sm text-brand-text-muted mb-1 block">Content</label>
+              <ReactQuill theme="snow" value={settings.welcome_content || ''} onChange={val => setSettings({ ...settings, welcome_content: val })} modules={quillModules} placeholder="Write your welcome message..." />
+            </div>
+            <div>
+              <label className="font-body text-sm text-brand-text-muted mb-2 block">Image</label>
+              <div className="flex gap-3 items-start">
+                {settings.welcome_image_url && (
+                  <img src={settings.welcome_image_url} alt="Welcome preview" className="w-32 h-24 object-cover rounded-xl border border-brand-border" />
+                )}
+                <div className="flex-1 space-y-2">
+                  <Input data-testid="welcome-image-input" value={settings.welcome_image_url || ''} onChange={e => setSettings({ ...settings, welcome_image_url: e.target.value })} placeholder="Paste image URL or photo repository URL..." />
+                  <Button variant="outline" onClick={() => { loadRepoPhotos(); setShowWelcomePhotoPicker(true); }} className="font-body text-xs border-brand-purple/40 text-brand-purple hover:bg-brand-purple/5 rounded-full" data-testid="welcome-choose-photo-btn">
+                    <FolderOpen size={14} className="mr-1" /> Choose from Photo Repository
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Button Text</label>
+                <Input data-testid="welcome-btn-text-input" value={settings.welcome_button_text || ''} onChange={e => setSettings({ ...settings, welcome_button_text: e.target.value })} placeholder="Learn More About Brad" />
+              </div>
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Button Link</label>
+                <Input data-testid="welcome-btn-link-input" value={settings.welcome_button_link || ''} onChange={e => setSettings({ ...settings, welcome_button_link: e.target.value })} placeholder="/about" />
+                <p className="font-body text-xs text-brand-text-muted mt-1">Use relative paths like /about, /blog, /events, or full URLs</p>
+              </div>
+            </div>
+          </div>
+        </TabsContent>
 
         {/* Hero Images */}
         <TabsContent value="hero">
@@ -351,6 +396,42 @@ export default function AdminSettings() {
                   </button>
                 );
               })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Welcome Widget Photo Picker */}
+      <Dialog open={showWelcomePhotoPicker} onOpenChange={setShowWelcomePhotoPicker}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Choose Welcome Image</DialogTitle>
+            <DialogDescription className="font-body text-sm text-brand-text-muted">Select a photo for the welcome widget.</DialogDescription>
+          </DialogHeader>
+          {repoPhotos.length === 0 ? (
+            <div className="text-center py-12">
+              <ImageIcon size={40} className="mx-auto text-brand-text-muted/30 mb-3" />
+              <p className="font-body text-sm text-brand-text-muted">No photos uploaded yet.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+              {repoPhotos.map(photo => (
+                <button
+                  key={photo.id}
+                  onClick={() => {
+                    setSettings(prev => ({ ...prev, welcome_image_url: `${API}/photos/${photo.id}/file` }));
+                    setShowWelcomePhotoPicker(false);
+                  }}
+                  className="rounded-xl overflow-hidden border-2 border-transparent hover:border-brand-purple hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all text-left cursor-pointer"
+                >
+                  <div className="aspect-video">
+                    <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full h-full object-cover" loading="lazy" />
+                  </div>
+                  <div className="p-3 bg-white">
+                    <p className="font-body text-sm font-medium text-brand-text truncate">{photo.title || photo.original_filename}</p>
+                  </div>
+                </button>
+              ))}
             </div>
           )}
         </DialogContent>

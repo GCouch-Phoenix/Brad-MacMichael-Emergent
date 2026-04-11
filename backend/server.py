@@ -152,6 +152,11 @@ class SiteSettingsInput(BaseModel):
     contact_text: Optional[str] = None
     contact_image_url: Optional[str] = None
     contact_phone: Optional[str] = None
+    welcome_heading: Optional[str] = None
+    welcome_content: Optional[str] = None
+    welcome_image_url: Optional[str] = None
+    welcome_button_text: Optional[str] = None
+    welcome_button_link: Optional[str] = None
 
 # ── Auth Endpoints ───────────────────────────────────────────────────
 @api_router.post("/auth/login")
@@ -660,6 +665,11 @@ async def seed_site_settings():
             "contact_text": "<p>I want to hear from you. Whether you have a question, concern, or idea for our community, please do not hesitate to reach out. Your voice matters in shaping the future of Geneva.</p>",
             "contact_image_url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85",
             "contact_phone": "(440) 555-0100",
+            "welcome_heading": "Welcome to Geneva",
+            "welcome_content": "<p>Nestled in the heart of Ohio's wine country, Geneva is a community rich in heritage, natural beauty, and boundless potential. As your City Councilman, I'm committed to preserving what makes our town special while championing the growth that will carry us into the future.</p><p>From our world-class vineyards to our historic covered bridges, from our dedicated small business owners to the families who call Geneva home — this is a place worth fighting for. I invite you to explore this site, stay connected, and join me in building a stronger Geneva.</p>",
+            "welcome_image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=600",
+            "welcome_button_text": "Learn More About Brad",
+            "welcome_button_link": "/about",
             "updated_at": datetime.now(timezone.utc).isoformat()
         })
         logger.info("Default site settings seeded")
@@ -690,6 +700,18 @@ async def seed_site_settings():
         page_heroes = {"home": home_id, "about": about_id, "blog": None, "events": events_id, "resources": None, "photos": None, "contact": contact_id}
         await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": migrated_heroes, "page_heroes": page_heroes}})
         logger.info("Migrated site settings to new hero image format")
+
+    # Migrate: add welcome widget defaults if missing
+    existing_settings = await db.site_settings.find_one({"id": "main"})
+    if existing_settings and "welcome_heading" not in existing_settings:
+        await db.site_settings.update_one({"id": "main"}, {"$set": {
+            "welcome_heading": "Welcome to Geneva",
+            "welcome_content": "<p>Nestled in the heart of Ohio's wine country, Geneva is a community rich in heritage, natural beauty, and boundless potential. As your City Councilman, I'm committed to preserving what makes our town special while championing the growth that will carry us into the future.</p><p>From our world-class vineyards to our historic covered bridges, from our dedicated small business owners to the families who call Geneva home — this is a place worth fighting for. I invite you to explore this site, stay connected, and join me in building a stronger Geneva.</p>",
+            "welcome_image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=600",
+            "welcome_button_text": "Learn More About Brad",
+            "welcome_button_link": "/about"
+        }})
+        logger.info("Migrated: added welcome widget defaults")
 
 def init_object_storage():
     """Initialize Emergent Object Storage."""
