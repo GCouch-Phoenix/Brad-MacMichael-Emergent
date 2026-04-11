@@ -23,7 +23,7 @@ export default function EventsPage() {
 
   const eventDates = useMemo(() => events.map(e => new Date(e.date + 'T12:00:00')), [events]);
   const calendarModifiers = useMemo(() => ({ event: eventDates }), [eventDates]);
-  const calendarModifiersStyles = useMemo(() => ({ event: EVENT_DATE_STYLE }), []);
+  const calendarModifiersStyles = useMemo(() => ({ event: EVENT_DATE_STYLE }), []); // eslint-disable-line react-hooks/exhaustive-deps -- EVENT_DATE_STYLE is a module-level constant
   const filteredEvents = selectedDate
     ? events.filter(e => e.date === format(selectedDate, 'yyyy-MM-dd'))
     : events;
