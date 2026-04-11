@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Upload, Plus, Trash2, Image as ImageIcon, FolderOpen } from 'lucide-react';
+import { Upload, Plus, Trash2, Image as ImageIcon, FolderOpen, Pencil } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
@@ -22,6 +22,9 @@ export default function AdminPhotos() {
   const [editingGallery, setEditingGallery] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [savingGallery, setSavingGallery] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState(null);
+  const [editPhotoForm, setEditPhotoForm] = useState({ title: '', description: '', cutline: '', alt_text: '' });
+  const [savingPhoto, setSavingPhoto] = useState(false);
 
   const loadPhotos = useCallback(() => {
     axios.get(`${API}/photos`, { withCredentials: true }).then(r => setPhotos(r.data.photos || [])).catch(() => {});
@@ -60,6 +63,23 @@ export default function AdminPhotos() {
       toast.success('Photo deleted');
       loadPhotos();
     } catch { toast.error('Failed to delete'); }
+  };
+
+  const openEditPhoto = (photo) => {
+    setEditPhotoForm({ title: photo.title || '', description: photo.description || '', cutline: photo.cutline || '', alt_text: photo.alt_text || '' });
+    setEditingPhoto(photo);
+  };
+
+  const handleSavePhotoMeta = async () => {
+    if (!editingPhoto) return;
+    setSavingPhoto(true);
+    try {
+      await axios.put(`${API}/photos/${editingPhoto.id}`, editPhotoForm, { withCredentials: true });
+      toast.success('Photo metadata updated');
+      setEditingPhoto(null);
+      loadPhotos();
+    } catch { toast.error('Failed to update'); }
+    finally { setSavingPhoto(false); }
   };
 
   const handleSaveGallery = async () => {
@@ -129,7 +149,10 @@ export default function AdminPhotos() {
                   <div className="flex-1">
                     <p className="text-white text-xs font-body truncate">{photo.title}</p>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => handleDeletePhoto(photo.id)} className="text-white hover:text-red-400 p-1 h-auto"><Trash2 size={14} /></Button>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" onClick={() => openEditPhoto(photo)} className="text-white hover:text-brand-purple-light p-1 h-auto" data-testid={`edit-photo-${photo.id}`}><Pencil size={14} /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => handleDeletePhoto(photo.id)} className="text-white hover:text-red-400 p-1 h-auto"><Trash2 size={14} /></Button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -231,6 +254,45 @@ export default function AdminPhotos() {
               {savingGallery ? 'Saving...' : (editingGallery ? 'Update Gallery' : 'Create Gallery')}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Photo Metadata Dialog */}
+      <Dialog open={!!editingPhoto} onOpenChange={(open) => { if (!open) setEditingPhoto(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-xl">Edit Photo Details</DialogTitle>
+            <DialogDescription className="font-body text-sm text-brand-text-muted">Update metadata for this photo.</DialogDescription>
+          </DialogHeader>
+          {editingPhoto && (
+            <div className="space-y-4 mt-4">
+              <div className="flex justify-center">
+                <img src={`${API}/photos/${editingPhoto.id}/file`} alt={editingPhoto.title} className="max-h-40 rounded-xl object-contain" />
+              </div>
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Title</label>
+                <Input data-testid="edit-photo-title" value={editPhotoForm.title} onChange={e => setEditPhotoForm({ ...editPhotoForm, title: e.target.value })} placeholder="Photo title" />
+              </div>
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Description</label>
+                <Textarea data-testid="edit-photo-description" value={editPhotoForm.description} onChange={e => setEditPhotoForm({ ...editPhotoForm, description: e.target.value })} placeholder="Description" />
+              </div>
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Cutline</label>
+                <Input data-testid="edit-photo-cutline" value={editPhotoForm.cutline} onChange={e => setEditPhotoForm({ ...editPhotoForm, cutline: e.target.value })} placeholder="Photo cutline" />
+              </div>
+              <div>
+                <label className="font-body text-sm text-brand-text-muted mb-1 block">Alt Text</label>
+                <Input data-testid="edit-photo-alt" value={editPhotoForm.alt_text} onChange={e => setEditPhotoForm({ ...editPhotoForm, alt_text: e.target.value })} placeholder="Alt text for accessibility" />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <Button data-testid="save-photo-meta-btn" onClick={handleSavePhotoMeta} disabled={savingPhoto} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">
+                  {savingPhoto ? 'Saving...' : 'Save Changes'}
+                </Button>
+                <Button variant="outline" onClick={() => setEditingPhoto(null)} className="rounded-full font-body">Cancel</Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
