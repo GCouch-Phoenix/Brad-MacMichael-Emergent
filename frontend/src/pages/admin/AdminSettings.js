@@ -114,42 +114,92 @@ export default function AdminSettings() {
         {/* Hero Images */}
         <TabsContent value="hero">
           <div className="space-y-8">
+            {/* Hero Image Library — Add & Manage */}
+            <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)]">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="font-body text-sm font-semibold text-brand-text">Hero Image Library</h3>
+                  <p className="font-body text-xs text-brand-text-muted">Add images here, then assign them to pages below.</p>
+                </div>
+              </div>
+
+              {/* Add new image — top, always visible */}
+              <div className="flex gap-2 mb-6 p-4 rounded-xl bg-brand-white border-2 border-dashed border-brand-purple/30">
+                <Input value={newHeroTitle} onChange={e => setNewHeroTitle(e.target.value)} placeholder="Image title" className="w-48 font-body" />
+                <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1 font-body" />
+                <Button onClick={addHeroImage} className="bg-brand-purple hover:bg-brand-purple-dark text-white font-body shrink-0 rounded-full" data-testid="add-hero-image-btn"><Plus size={16} className="mr-1" /> Add Image</Button>
+              </div>
+
+              {/* Image grid */}
+              {heroImages.length === 0 ? (
+                <p className="text-center font-body text-sm text-brand-text-muted py-8">No hero images yet. Add one above to get started.</p>
+              ) : (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                  {heroImages.map(img => {
+                    const assignedPages = getAssignedPages(img.id);
+                    return (
+                      <div key={img.id} data-testid={`hero-image-${img.id}`} className="rounded-xl border border-brand-border overflow-hidden group">
+                        <div className="aspect-video relative">
+                          <img src={img.url} alt={img.title} className="w-full h-full object-cover" />
+                          {assignedPages.length > 0 && (
+                            <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                              {assignedPages.map(p => (
+                                <span key={p} className="bg-brand-purple/90 text-white text-[10px] font-body px-2 py-0.5 rounded-full flex items-center gap-1">
+                                  <CheckCircle size={10} />{p}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <Input
+                            value={img.title || ''}
+                            onChange={e => updateHeroTitle(img.id, e.target.value)}
+                            className="font-body text-xs mb-2 h-8"
+                            placeholder="Image title"
+                          />
+                          <div className="flex items-center justify-end">
+                            <Button variant="ghost" size="sm" onClick={() => removeHeroImage(img.id)} className="text-red-500 hover:text-red-600 p-1 h-auto" data-testid={`remove-hero-${img.id}`}>
+                              <Trash2 size={14} className="mr-1" /><span className="text-xs">Remove</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             {/* Page Assignments */}
             <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)]">
-              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Page Hero Assignments</h3>
-              <p className="font-body text-xs text-brand-text-muted mb-5">Assign a hero image to each page. Home is required; all others are optional.</p>
-              <div className="space-y-4">
+              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Assign to Pages</h3>
+              <p className="font-body text-xs text-brand-text-muted mb-5">Choose which hero image appears on each page. Home is required; all others are optional.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {PAGES.map(page => {
                   const assignedHero = heroImages.find(h => h.id === pageHeroes[page.key]);
                   return (
-                    <div key={page.key} data-testid={`page-hero-${page.key}`} className="flex items-center gap-4 p-3 rounded-xl border border-brand-border hover:border-brand-purple/30 transition-colors">
-                      {/* Thumbnail preview */}
-                      <div className="w-20 h-14 rounded-lg overflow-hidden bg-brand-gray/30 shrink-0">
+                    <div key={page.key} data-testid={`page-hero-${page.key}`} className="flex items-center gap-3 p-3 rounded-xl border border-brand-border hover:border-brand-purple/30 transition-colors">
+                      <div className="w-14 h-10 rounded-lg overflow-hidden bg-brand-gray/30 shrink-0">
                         {assignedHero ? (
                           <img src={assignedHero.url} alt="" className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            <ImageIcon size={16} className="text-brand-text-muted/40" />
-                          </div>
+                          <div className="w-full h-full flex items-center justify-center"><ImageIcon size={14} className="text-brand-text-muted/40" /></div>
                         )}
                       </div>
-                      {/* Page name */}
-                      <div className="w-32 shrink-0">
+                      <div className="w-24 shrink-0">
                         <span className="font-body text-sm font-medium text-brand-text">{page.label}</span>
                         {page.required && <span className="font-body text-xs text-red-500 ml-1">*</span>}
                       </div>
-                      {/* Selector */}
                       <div className="flex-1">
                         <Select value={pageHeroes[page.key] || 'none'} onValueChange={(val) => assignHeroToPage(page.key, val)}>
-                          <SelectTrigger className="font-body text-sm">
+                          <SelectTrigger className="font-body text-sm h-9">
                             <SelectValue placeholder="No hero image" />
                           </SelectTrigger>
                           <SelectContent>
-                            {!page.required && <SelectItem value="none" className="font-body text-sm">None (no hero image)</SelectItem>}
+                            {!page.required && <SelectItem value="none" className="font-body text-sm">None</SelectItem>}
                             {heroImages.map(img => (
-                              <SelectItem key={img.id} value={img.id} className="font-body text-sm">
-                                {img.title || 'Untitled'}
-                              </SelectItem>
+                              <SelectItem key={img.id} value={img.id} className="font-body text-sm">{img.title || 'Untitled'}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -157,56 +207,6 @@ export default function AdminSettings() {
                     </div>
                   );
                 })}
-              </div>
-            </div>
-
-            {/* Hero Image Library */}
-            <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)]">
-              <h3 className="font-body text-sm font-semibold text-brand-text mb-1">Hero Image Library</h3>
-              <p className="font-body text-xs text-brand-text-muted mb-5">Manage the pool of available hero images. Add images by URL.</p>
-
-              {/* Image grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                {heroImages.map(img => {
-                  const assignedPages = getAssignedPages(img.id);
-                  return (
-                    <div key={img.id} data-testid={`hero-image-${img.id}`} className="rounded-xl border border-brand-border overflow-hidden group">
-                      <div className="aspect-video relative">
-                        <img src={img.url} alt={img.title} className="w-full h-full object-cover" />
-                        {assignedPages.length > 0 && (
-                          <div className="absolute top-2 left-2 flex flex-wrap gap-1">
-                            {assignedPages.map(p => (
-                              <span key={p} className="bg-brand-purple/90 text-white text-[10px] font-body px-2 py-0.5 rounded-full flex items-center gap-1">
-                                <CheckCircle size={10} />{p}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <Input
-                          value={img.title || ''}
-                          onChange={e => updateHeroTitle(img.id, e.target.value)}
-                          className="font-body text-xs mb-2 h-8"
-                          placeholder="Image title"
-                        />
-                        <div className="flex items-center justify-between">
-                          <span className="font-body text-[10px] text-brand-text-muted truncate flex-1 mr-2">{img.url.substring(0, 40)}...</span>
-                          <Button variant="ghost" size="sm" onClick={() => removeHeroImage(img.id)} className="text-red-500 hover:text-red-600 p-1 h-auto" data-testid={`remove-hero-${img.id}`}>
-                            <Trash2 size={14} />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Add new image */}
-              <div className="flex gap-2">
-                <Input value={newHeroTitle} onChange={e => setNewHeroTitle(e.target.value)} placeholder="Image title" className="w-48 font-body" />
-                <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1 font-body" />
-                <Button onClick={addHeroImage} variant="outline" className="font-body shrink-0" data-testid="add-hero-image-btn"><Plus size={16} className="mr-1" /> Add</Button>
               </div>
             </div>
           </div>
