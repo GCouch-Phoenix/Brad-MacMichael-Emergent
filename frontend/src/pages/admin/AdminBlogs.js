@@ -4,7 +4,7 @@ import { Plus, Edit, Trash2, Eye, EyeOff } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { Switch } from '../../components/ui/switch';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
@@ -23,7 +23,7 @@ const quillModules = {
     ['clean']
   ]
 };
-const quillFormats = ['header', 'bold', 'italic', 'underline', 'list', 'bullet', 'link', 'image'];
+const quillFormats = ['header', 'bold', 'italic', 'underline', 'list', 'link', 'image'];
 
 export default function AdminBlogs() {
   const [blogs, setBlogs] = useState([]);
@@ -120,6 +120,7 @@ export default function AdminBlogs() {
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-heading text-2xl">{editing ? 'Edit Post' : 'New Post'}</DialogTitle>
+            <DialogDescription className="font-body text-sm text-brand-text-muted">Create or edit a blog post for the website.</DialogDescription>
           </DialogHeader>
           <div className="space-y-5 mt-4">
             <div>
