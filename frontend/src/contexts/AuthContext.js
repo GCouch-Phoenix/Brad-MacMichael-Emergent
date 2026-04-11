@@ -17,8 +17,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // API is a module-level constant, stable across renders
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => { checkAuth(); }, [checkAuth]);
 
@@ -26,12 +25,12 @@ export function AuthProvider({ children }) {
     const { data } = await axios.post(`${API}/auth/login`, { email, password }, { withCredentials: true });
     setUser(data);
     return data;
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const logout = useCallback(async () => {
     await axios.post(`${API}/auth/logout`, {}, { withCredentials: true });
     setUser(false);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const value = useMemo(() => ({ user, loading, login, logout, checkAuth }), [user, loading, login, logout, checkAuth]);
 

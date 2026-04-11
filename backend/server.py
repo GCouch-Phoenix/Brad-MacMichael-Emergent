@@ -645,73 +645,80 @@ async def seed_resources():
     await db.resources.insert_many(resources)
     logger.info("Sample resources seeded")
 
+def _default_hero_images():
+    """Generate default hero images with IDs."""
+    ids = [str(uuid.uuid4()) for _ in range(4)]
+    images = [
+        {"id": ids[0], "url": "https://images.unsplash.com/photo-1745928174599-8d3f6faf25c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Main Street"},
+        {"id": ids[1], "url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Downtown"},
+        {"id": ids[2], "url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Community Gathering"},
+        {"id": ids[3], "url": "https://images.unsplash.com/photo-1761250027507-c0be614c0254?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Town Hall Meeting"}
+    ]
+    heroes = {"home": ids[0], "about": ids[1], "blog": None, "events": ids[2], "resources": None, "photos": None, "contact": ids[3]}
+    return images, heroes
+
+def _default_page_content():
+    """Return default CMS page content."""
+    return {
+        "about_content": "<p>Brad MacMichael has served the citizens of Geneva, Ohio as a City Councilman with dedication and a deep love for the community. Born and raised in Ashtabula County, Brad brings a genuine understanding of the values and needs that define small-town life.</p><p>With a background in community service and local governance, Brad focuses on practical solutions that improve everyday life for Geneva residents. From infrastructure improvements to supporting local businesses, his approach is rooted in listening, collaboration, and follow-through.</p><p>When not serving on the council, Brad enjoys exploring Geneva's beautiful parks, supporting local wineries, and spending time with family. He believes that the strength of a community lies in the connections between its people.</p>",
+        "about_image_url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85",
+        "events_intro": "<p>Stay informed about upcoming events in Geneva. From city council meetings to community celebrations, there is always something happening in our vibrant town.</p>",
+        "resources_intro": "<p>A collection of useful links and resources for Geneva residents. These organizations and websites serve our community in various capacities.</p>",
+        "contact_text": "<p>I want to hear from you. Whether you have a question, concern, or idea for our community, please do not hesitate to reach out. Your voice matters in shaping the future of Geneva.</p>",
+        "contact_image_url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85",
+        "contact_phone": "(440) 555-0100",
+        "welcome_heading": "Welcome to Geneva",
+        "welcome_content": "<p>Nestled in the heart of Ohio's wine country, Geneva is a community rich in heritage, natural beauty, and boundless potential. As your City Councilman, I'm committed to preserving what makes our town special while championing the growth that will carry us into the future.</p><p>From our world-class vineyards to our historic covered bridges, from our dedicated small business owners to the families who call Geneva home — this is a place worth fighting for. I invite you to explore this site, stay connected, and join me in building a stronger Geneva.</p>",
+        "welcome_image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=600",
+        "welcome_button_text": "Learn More About Brad",
+        "welcome_button_link": "/about",
+    }
+
 async def seed_site_settings():
-    """Seed default site settings if not present, or migrate old format."""
-    if not await db.site_settings.find_one({"id": "main"}):
-        hero_id_1, hero_id_2, hero_id_3, hero_id_4 = [str(uuid.uuid4()) for _ in range(4)]
-        await db.site_settings.insert_one({
-            "id": "main",
-            "hero_images": [
-                {"id": hero_id_1, "url": "https://images.unsplash.com/photo-1745928174599-8d3f6faf25c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Main Street"},
-                {"id": hero_id_2, "url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85", "title": "Geneva Downtown"},
-                {"id": hero_id_3, "url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Community Gathering"},
-                {"id": hero_id_4, "url": "https://images.unsplash.com/photo-1761250027507-c0be614c0254?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwzfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85", "title": "Town Hall Meeting"}
-            ],
-            "page_heroes": {"home": hero_id_1, "about": hero_id_2, "blog": None, "events": hero_id_3, "resources": None, "photos": None, "contact": hero_id_4},
-            "about_content": "<p>Brad MacMichael has served the citizens of Geneva, Ohio as a City Councilman with dedication and a deep love for the community. Born and raised in Ashtabula County, Brad brings a genuine understanding of the values and needs that define small-town life.</p><p>With a background in community service and local governance, Brad focuses on practical solutions that improve everyday life for Geneva residents. From infrastructure improvements to supporting local businesses, his approach is rooted in listening, collaboration, and follow-through.</p><p>When not serving on the council, Brad enjoys exploring Geneva's beautiful parks, supporting local wineries, and spending time with family. He believes that the strength of a community lies in the connections between its people.</p>",
-            "about_image_url": "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHw0fHxzbWFsbCUyMHRvd24lMjBvaGlvJTIwc3RyZWV0fGVufDB8fHx8MTc3NTg3ODg1NXww&ixlib=rb-4.1.0&q=85",
-            "events_intro": "<p>Stay informed about upcoming events in Geneva. From city council meetings to community celebrations, there is always something happening in our vibrant town.</p>",
-            "resources_intro": "<p>A collection of useful links and resources for Geneva residents. These organizations and websites serve our community in various capacities.</p>",
-            "contact_text": "<p>I want to hear from you. Whether you have a question, concern, or idea for our community, please do not hesitate to reach out. Your voice matters in shaping the future of Geneva.</p>",
-            "contact_image_url": "https://images.unsplash.com/photo-1654868537177-86c35bb6b226?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA4Mzl8MHwxfHNlYXJjaHwxfHxjb21tdW5pdHklMjBldmVudCUyMHBlb3BsZXxlbnwwfHx8fDE3NzU4Nzg4NTV8MA&ixlib=rb-4.1.0&q=85",
-            "contact_phone": "(440) 555-0100",
-            "welcome_heading": "Welcome to Geneva",
-            "welcome_content": "<p>Nestled in the heart of Ohio's wine country, Geneva is a community rich in heritage, natural beauty, and boundless potential. As your City Councilman, I'm committed to preserving what makes our town special while championing the growth that will carry us into the future.</p><p>From our world-class vineyards to our historic covered bridges, from our dedicated small business owners to the families who call Geneva home — this is a place worth fighting for. I invite you to explore this site, stay connected, and join me in building a stronger Geneva.</p>",
-            "welcome_image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=600",
-            "welcome_button_text": "Learn More About Brad",
-            "welcome_button_link": "/about",
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        })
-        logger.info("Default site settings seeded")
+    """Seed default site settings if not present."""
+    if await db.site_settings.find_one({"id": "main"}):
         return
+    hero_images, page_heroes = _default_hero_images()
+    doc = {"id": "main", "hero_images": hero_images, "page_heroes": page_heroes, "updated_at": datetime.now(timezone.utc).isoformat()}
+    doc.update(_default_page_content())
+    await db.site_settings.insert_one(doc)
+    logger.info("Default site settings seeded")
 
-    # Migrate existing settings to new hero format if needed
-    existing_settings = await db.site_settings.find_one({"id": "main"})
-    if existing_settings and "page_heroes" not in existing_settings:
-        hero_images = existing_settings.get("hero_images", [])
-        migrated_heroes = []
-        for img in hero_images:
-            if "id" not in img:
-                img["id"] = str(uuid.uuid4())
-            migrated_heroes.append(img)
-        stock_images = {
-            "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0": "Geneva Downtown",
-            "https://images.unsplash.com/photo-1654868537177-86c35bb6b226": "Community Gathering",
-            "https://images.unsplash.com/photo-1761250027507-c0be614c0254": "Town Hall Meeting",
-        }
-        existing_urls = {img["url"][:60] for img in migrated_heroes}
-        for url_prefix, title in stock_images.items():
-            if not any(url_prefix in eu for eu in existing_urls):
-                migrated_heroes.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
-        home_id = migrated_heroes[0]["id"] if migrated_heroes else None
-        about_id = migrated_heroes[1]["id"] if len(migrated_heroes) > 1 else None
-        events_id = migrated_heroes[2]["id"] if len(migrated_heroes) > 2 else None
-        contact_id = migrated_heroes[3]["id"] if len(migrated_heroes) > 3 else None
-        page_heroes = {"home": home_id, "about": about_id, "blog": None, "events": events_id, "resources": None, "photos": None, "contact": contact_id}
-        await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": migrated_heroes, "page_heroes": page_heroes}})
-        logger.info("Migrated site settings to new hero image format")
+async def migrate_hero_format():
+    """Migrate existing settings to new hero image format if needed."""
+    existing = await db.site_settings.find_one({"id": "main"})
+    if not existing or "page_heroes" in existing:
+        return
+    hero_images = existing.get("hero_images", [])
+    for img in hero_images:
+        if "id" not in img:
+            img["id"] = str(uuid.uuid4())
+    stock = {
+        "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0": "Geneva Downtown",
+        "https://images.unsplash.com/photo-1654868537177-86c35bb6b226": "Community Gathering",
+        "https://images.unsplash.com/photo-1761250027507-c0be614c0254": "Town Hall Meeting",
+    }
+    existing_urls = {img["url"][:60] for img in hero_images}
+    for url_prefix, title in stock.items():
+        if not any(url_prefix in eu for eu in existing_urls):
+            hero_images.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
+    ids = [img["id"] for img in hero_images]
+    page_heroes = {
+        "home": ids[0] if ids else None, "about": ids[1] if len(ids) > 1 else None,
+        "blog": None, "events": ids[2] if len(ids) > 2 else None,
+        "resources": None, "photos": None, "contact": ids[3] if len(ids) > 3 else None
+    }
+    await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": hero_images, "page_heroes": page_heroes}})
+    logger.info("Migrated site settings to new hero image format")
 
-    # Migrate: add welcome widget defaults if missing
-    existing_settings = await db.site_settings.find_one({"id": "main"})
-    if existing_settings and "welcome_heading" not in existing_settings:
-        await db.site_settings.update_one({"id": "main"}, {"$set": {
-            "welcome_heading": "Welcome to Geneva",
-            "welcome_content": "<p>Nestled in the heart of Ohio's wine country, Geneva is a community rich in heritage, natural beauty, and boundless potential. As your City Councilman, I'm committed to preserving what makes our town special while championing the growth that will carry us into the future.</p><p>From our world-class vineyards to our historic covered bridges, from our dedicated small business owners to the families who call Geneva home — this is a place worth fighting for. I invite you to explore this site, stay connected, and join me in building a stronger Geneva.</p>",
-            "welcome_image_url": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?crop=entropy&cs=srgb&fm=jpg&q=85&w=600",
-            "welcome_button_text": "Learn More About Brad",
-            "welcome_button_link": "/about"
-        }})
-        logger.info("Migrated: added welcome widget defaults")
+async def migrate_welcome_widget():
+    """Add welcome widget defaults if missing from existing settings."""
+    existing = await db.site_settings.find_one({"id": "main"})
+    if not existing or "welcome_heading" in existing:
+        return
+    defaults = {k: v for k, v in _default_page_content().items() if k.startswith("welcome_")}
+    await db.site_settings.update_one({"id": "main"}, {"$set": defaults})
+    logger.info("Migrated: added welcome widget defaults")
 
 def init_object_storage():
     """Initialize Emergent Object Storage."""
@@ -743,6 +750,8 @@ async def startup():
     await seed_events()
     await seed_resources()
     await seed_site_settings()
+    await migrate_hero_format()
+    await migrate_welcome_widget()
     init_object_storage()
     write_test_credentials()
 

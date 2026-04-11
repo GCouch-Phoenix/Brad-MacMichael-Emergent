@@ -25,7 +25,13 @@ export default function AdminLogin() {
       navigate('/admin', { replace: true });
     } catch (err) {
       const detail = err.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map(e => e.msg || JSON.stringify(e)).join(' ') : 'Login failed');
+      if (typeof detail === 'string') {
+        setError(detail);
+      } else if (Array.isArray(detail)) {
+        setError(detail.map(e => e.msg || JSON.stringify(e)).join(' '));
+      } else {
+        setError('Login failed');
+      }
     } finally {
       setLoading(false);
     }
