@@ -31,30 +31,16 @@ export default function AboutPage() {
           </div>
         </div>
       )}
-      <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-16 md:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 lg:gap-16">
-          <div className="lg:col-span-3">
-            {settings?.about_content ? (
-              <div className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.about_content) }} />
-            ) : (
-              <div className="space-y-4">
-                <div className="h-4 bg-brand-gray/40 rounded w-full animate-pulse" />
-                <div className="h-4 bg-brand-gray/40 rounded w-5/6 animate-pulse" />
-                <div className="h-4 bg-brand-gray/40 rounded w-4/5 animate-pulse" />
-              </div>
-            )}
+      <section className="max-w-4xl mx-auto px-8 md:px-16 lg:px-24 py-16 md:py-24 overflow-hidden">
+        {settings?.about_content ? (
+          <div className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.about_content) }} />
+        ) : (
+          <div className="space-y-4">
+            <div className="h-4 bg-brand-gray/40 rounded w-full animate-pulse" />
+            <div className="h-4 bg-brand-gray/40 rounded w-5/6 animate-pulse" />
+            <div className="h-4 bg-brand-gray/40 rounded w-4/5 animate-pulse" />
           </div>
-          <div className="lg:col-span-2">
-            {settings?.about_image_url && (
-              <img
-                src={settings.about_image_url}
-                alt="About Brad MacMichael"
-                className="w-full rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.08)] object-cover"
-                loading="lazy"
-              />
-            )}
-          </div>
-        </div>
+        )}
       </section>
     </div>
   );

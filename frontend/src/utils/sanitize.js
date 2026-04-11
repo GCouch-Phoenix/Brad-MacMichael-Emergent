@@ -6,7 +6,9 @@ import DOMPurify from 'dompurify';
  */
 export function sanitizeHtml(html) {
   if (!html) return '';
-  return DOMPurify.sanitize(html, {
+  // Replace non-breaking spaces with regular spaces to allow proper word wrapping
+  const cleaned = html.replace(/&nbsp;/g, ' ').replace(/\u00A0/g, ' ');
+  return DOMPurify.sanitize(cleaned, {
     ALLOWED_TAGS: [
       'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'a',
       'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4',

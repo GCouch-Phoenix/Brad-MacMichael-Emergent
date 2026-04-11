@@ -28,6 +28,7 @@
 .blog-content h1 { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600; margin-bottom: 0.75rem; color: #2E2E33; }
 .blog-content h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; color: #2E2E33; }
 .blog-content h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.25rem; font-weight: 600; margin-bottom: 0.5rem; color: #2E2E33; }
+.blog-content { overflow-wrap: break-word; }
 .blog-content p { margin-bottom: 1rem; line-height: 1.8; }
 .blog-content ul, .blog-content ol { margin-bottom: 1rem; padding-left: 1.5rem; }
 .blog-content li { margin-bottom: 0.25rem; }
