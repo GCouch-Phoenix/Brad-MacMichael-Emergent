@@ -35,7 +35,7 @@ export default function AdminSettings() {
     axios.get(`${API}/settings`, { withCredentials: true }).then(r => {
       if (r.data && Object.keys(r.data).length) setSettings(prev => ({ ...prev, ...r.data }));
     }).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant, runs once on mount
 
   const handleSave = async () => {
     setSaving(true);

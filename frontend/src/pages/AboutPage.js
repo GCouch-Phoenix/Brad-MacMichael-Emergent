@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import HeroSection from '../components/HeroSection';
 import { getPageHeroUrl } from '../utils/heroUtils';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -10,7 +11,7 @@ export default function AboutPage() {
 
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const heroUrl = getPageHeroUrl(settings, 'about');
 
@@ -34,7 +35,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-12 lg:gap-16">
           <div className="lg:col-span-3">
             {settings?.about_content ? (
-              <div className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: settings.about_content }} />
+              <div className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.about_content) }} />
             ) : (
               <div className="space-y-4">
                 <div className="h-4 bg-brand-gray/40 rounded w-full animate-pulse" />

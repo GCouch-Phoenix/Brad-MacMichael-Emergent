@@ -20,7 +20,7 @@ export default function AdminEvents() {
 
   const loadEvents = useCallback(() => {
     axios.get(`${API}/events`, { withCredentials: true }).then(r => setEvents(r.data.events || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => { loadEvents(); }, [loadEvents]);
 
@@ -118,7 +118,7 @@ export default function AdminEvents() {
             </div>
             <div className="flex gap-3 pt-4">
               <Button data-testid="save-event-btn" onClick={handleSave} disabled={saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">
-                {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+                {saving ? 'Saving...' : (editing ? 'Update' : 'Create')}
               </Button>
               <Button variant="outline" onClick={resetForm} className="rounded-full font-body">Cancel</Button>
             </div>

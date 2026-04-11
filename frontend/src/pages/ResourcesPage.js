@@ -3,6 +3,7 @@ import axios from 'axios';
 import { ExternalLink } from 'lucide-react';
 import HeroSection from '../components/HeroSection';
 import { getPageHeroUrl } from '../utils/heroUtils';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -13,7 +14,7 @@ export default function ResourcesPage() {
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
     axios.get(`${API}/resources`).then(r => setResources(r.data.resources || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const heroUrl = getPageHeroUrl(settings, 'resources');
 
@@ -23,7 +24,7 @@ export default function ResourcesPage() {
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
         {!heroUrl && <h1 data-testid="resources-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Resources</h1>}
         {settings?.resources_intro && (
-          <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: settings.resources_intro }} />
+          <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.resources_intro) }} />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

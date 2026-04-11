@@ -725,11 +725,11 @@ async def startup():
     try:
         os.makedirs("/app/memory", exist_ok=True)
         with open("/app/memory/test_credentials.md", "w") as f:
-            f.write(f"# Test Credentials\n\n")
+            f.write("# Test Credentials\n\n")
             f.write(f"## Admin\n- Email: {os.environ.get('ADMIN_EMAIL', 'admin@example.com')}\n")
             f.write(f"- Password: {os.environ.get('ADMIN_PASSWORD', 'admin123')}\n")
-            f.write(f"- Role: admin\n\n")
-            f.write(f"## Auth Endpoints\n- POST /api/auth/login\n- POST /api/auth/logout\n- GET /api/auth/me\n- POST /api/auth/refresh\n")
+            f.write("- Role: admin\n\n")
+            f.write("## Auth Endpoints\n- POST /api/auth/login\n- POST /api/auth/logout\n- GET /api/auth/me\n- POST /api/auth/refresh\n")
     except Exception as e:
         logger.error(f"Failed to write test credentials: {e}")
 

@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Calendar as CalIcon, MapPin, Clock } from 'lucide-react';
 import { Calendar } from '../components/ui/calendar';
 import { format } from 'date-fns';
 import HeroSection from '../components/HeroSection';
 import { getPageHeroUrl } from '../utils/heroUtils';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const EVENT_DATE_STYLE = { backgroundColor: '#996699', color: 'white', borderRadius: '50%' };
 
 export default function EventsPage() {
   const [settings, setSettings] = useState(null);
@@ -16,9 +19,11 @@ export default function EventsPage() {
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
     axios.get(`${API}/events?limit=100`).then(r => setEvents(r.data.events || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
-  const eventDates = events.map(e => new Date(e.date + 'T12:00:00'));
+  const eventDates = useMemo(() => events.map(e => new Date(e.date + 'T12:00:00')), [events]);
+  const calendarModifiers = useMemo(() => ({ event: eventDates }), [eventDates]);
+  const calendarModifiersStyles = useMemo(() => ({ event: EVENT_DATE_STYLE }), []);
   const filteredEvents = selectedDate
     ? events.filter(e => e.date === format(selectedDate, 'yyyy-MM-dd'))
     : events;
@@ -31,7 +36,7 @@ export default function EventsPage() {
       <section className="max-w-7xl mx-auto px-8 md:px-16 lg:px-24 py-12 md:py-20">
         {!heroUrl && <h1 data-testid="events-heading" className="font-heading text-4xl sm:text-5xl lg:text-6xl font-light text-brand-text tracking-tight mb-4">Events</h1>}
         {settings?.events_intro && (
-          <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: settings.events_intro }} />
+          <div className="font-body text-base md:text-lg text-brand-text-muted mb-10 max-w-2xl blog-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.events_intro) }} />
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
@@ -43,8 +48,8 @@ export default function EventsPage() {
                 mode="single"
                 selected={selectedDate}
                 onSelect={(date) => setSelectedDate(date === selectedDate ? null : date)}
-                modifiers={{ event: eventDates }}
-                modifiersStyles={{ event: { backgroundColor: '#996699', color: 'white', borderRadius: '50%' } }}
+                modifiers={calendarModifiers}
+                modifiersStyles={calendarModifiersStyles}
                 className="rounded-xl"
               />
               {selectedDate && (
@@ -94,7 +99,7 @@ export default function EventsPage() {
                   </div>
                 )}
                 {event.details && (
-                  <div className="blog-content font-body text-sm text-brand-text-muted leading-relaxed" dangerouslySetInnerHTML={{ __html: event.details }} />
+                  <div className="blog-content font-body text-sm text-brand-text-muted leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.details) }} />
                 )}
               </div>
             ))}

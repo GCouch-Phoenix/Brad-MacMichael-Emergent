@@ -34,7 +34,7 @@ export default function AdminBlogs() {
 
   const loadBlogs = useCallback(() => {
     axios.get(`${API}/blogs?published_only=false`, { withCredentials: true }).then(r => setBlogs(r.data.blogs || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => { loadBlogs(); }, [loadBlogs]);
 
@@ -156,7 +156,7 @@ export default function AdminBlogs() {
             </div>
             <div className="flex gap-3 pt-4">
               <Button data-testid="save-blog-btn" onClick={handleSave} disabled={saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">
-                {saving ? 'Saving...' : editing ? 'Update Post' : 'Create Post'}
+                {saving ? 'Saving...' : (editing ? 'Update Post' : 'Create Post')}
               </Button>
               <Button variant="outline" onClick={resetForm} className="rounded-full font-body">Cancel</Button>
             </div>

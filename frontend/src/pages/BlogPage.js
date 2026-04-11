@@ -20,7 +20,7 @@ export default function BlogPage() {
   useEffect(() => {
     axios.get(`${API}/tags`).then(r => setTags(r.data.tags || [])).catch(() => {});
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => {
     const params = new URLSearchParams();

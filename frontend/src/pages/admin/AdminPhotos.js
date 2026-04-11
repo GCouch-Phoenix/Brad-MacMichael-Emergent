@@ -25,11 +25,11 @@ export default function AdminPhotos() {
 
   const loadPhotos = useCallback(() => {
     axios.get(`${API}/photos`, { withCredentials: true }).then(r => setPhotos(r.data.photos || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const loadGalleries = useCallback(() => {
     axios.get(`${API}/galleries`, { withCredentials: true }).then(r => setGalleries(r.data.galleries || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => { loadPhotos(); loadGalleries(); }, [loadPhotos, loadGalleries]);
 
@@ -228,7 +228,7 @@ export default function AdminPhotos() {
               {photos.length === 0 && <p className="font-body text-xs text-brand-text-muted">Upload photos first to add them to a gallery.</p>}
             </div>
             <Button data-testid="save-gallery-btn" onClick={handleSaveGallery} disabled={savingGallery} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
-              {savingGallery ? 'Saving...' : editingGallery ? 'Update Gallery' : 'Create Gallery'}
+              {savingGallery ? 'Saving...' : (editingGallery ? 'Update Gallery' : 'Create Gallery')}
             </Button>
           </div>
         </DialogContent>

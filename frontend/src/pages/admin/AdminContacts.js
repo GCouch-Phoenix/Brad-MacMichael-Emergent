@@ -23,7 +23,9 @@ export default function AdminContacts() {
       await axios.put(`${API}/contacts/${id}/read`, {}, { withCredentials: true });
       setContacts(prev => prev.map(c => c.id === id ? { ...c, read: true } : c));
       setStats(prev => ({ ...prev, unread: Math.max(0, prev.unread - 1) }));
-    } catch {}
+    } catch (err) {
+      console.error('Failed to mark contact as read:', err);
+    }
   };
 
   return (

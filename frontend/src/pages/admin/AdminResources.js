@@ -19,7 +19,7 @@ export default function AdminResources() {
 
   const loadResources = useCallback(() => {
     axios.get(`${API}/resources`, { withCredentials: true }).then(r => setResources(r.data.resources || [])).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   useEffect(() => { loadResources(); }, [loadResources]);
 
@@ -107,7 +107,7 @@ export default function AdminResources() {
               <Input type="number" value={form.order} onChange={e => setForm({ ...form, order: parseInt(e.target.value) || 0 })} />
             </div>
             <Button data-testid="save-resource-btn" onClick={handleSave} disabled={saving} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
-              {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
+              {saving ? 'Saving...' : (editing ? 'Update' : 'Create')}
             </Button>
           </div>
         </DialogContent>

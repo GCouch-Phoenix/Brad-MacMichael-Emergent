@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Calendar, ArrowLeft, Tag } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { format } from 'date-fns';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -61,7 +62,7 @@ export default function BlogPostPage() {
           <img src={`${API}/photos/${blog.featured_image}/file`} alt={blog.title} className="w-full rounded-2xl mb-8 shadow-[0_8px_30px_rgb(0,0,0,0.08)]" loading="lazy" />
         )}
 
-        <div data-testid="blog-post-content" className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: blog.content }} />
+        <div data-testid="blog-post-content" className="blog-content font-body text-base text-brand-text leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(blog.content) }} />
 
         {/* Attached Gallery */}
         {gallery && gallery.photos && gallery.photos.length > 0 && (

@@ -28,7 +28,7 @@ export default function PhotosPage() {
       }));
       setGalleries(enriched);
     }).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   return (
     <div data-testid="photos-page">

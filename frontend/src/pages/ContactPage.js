@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Toaster } from '../components/ui/sonner';
 import HeroSection from '../components/HeroSection';
 import { getPageHeroUrl } from '../utils/heroUtils';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -18,7 +19,7 @@ export default function ContactPage() {
 
   useEffect(() => {
     axios.get(`${API}/settings`).then(r => setSettings(r.data)).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -59,7 +60,7 @@ export default function ContactPage() {
               />
             )}
             {settings?.contact_text && (
-              <div className="blog-content font-body text-base text-brand-text leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: settings.contact_text }} />
+              <div className="blog-content font-body text-base text-brand-text leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.contact_text) }} />
             )}
             {settings?.contact_phone && (
               <div className="flex items-center gap-3 bg-white rounded-2xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
