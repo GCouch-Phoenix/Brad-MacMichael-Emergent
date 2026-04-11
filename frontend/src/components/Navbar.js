@@ -16,10 +16,10 @@ export default function Navbar() {
   const location = useLocation();
 
   return (
-    <nav data-testid="main-navbar" className="sticky top-0 z-50 backdrop-blur-xl bg-[#F5F5F7]/80 border-b border-[#D1D1D6]/50">
+    <nav data-testid="main-navbar" className="sticky top-0 z-50 bg-[#996699] shadow-md">
       <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16">
         <div className="flex items-center justify-between h-16 md:h-20">
-          <Link to="/" data-testid="logo-link" className="font-heading text-xl md:text-2xl font-semibold text-brand-text tracking-tight hover:text-brand-purple transition-colors" onClick={() => window.scrollTo(0, 0)}>
+          <Link to="/" data-testid="logo-link" className="font-heading text-xl md:text-2xl font-semibold text-white tracking-tight hover:text-white/80 transition-colors" onClick={() => window.scrollTo(0, 0)}>
             Councilman Brad MacMichael
           </Link>
           <div className="hidden lg:flex items-center gap-8">
@@ -30,8 +30,8 @@ export default function Navbar() {
                 data-testid={`nav-${link.to.slice(1)}`}
                 className={`font-body text-sm tracking-wide transition-colors duration-200 ${
                   location.pathname === link.to || location.pathname.startsWith(link.to + '/')
-                    ? 'text-brand-purple font-medium'
-                    : 'text-brand-text-muted hover:text-brand-purple'
+                    ? 'text-white font-medium'
+                    : 'text-white/75 hover:text-white'
                 }`}
               >
                 {link.label}
@@ -40,7 +40,7 @@ export default function Navbar() {
           </div>
           <button
             data-testid="mobile-menu-toggle"
-            className="lg:hidden p-2 text-brand-text hover:text-brand-purple transition-colors"
+            className="lg:hidden p-2 text-white hover:text-white/80 transition-colors"
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label="Toggle menu"
           >
@@ -49,14 +49,14 @@ export default function Navbar() {
         </div>
       </div>
       {mobileOpen && (
-        <div data-testid="mobile-menu" className="lg:hidden bg-white/95 backdrop-blur-xl border-b border-[#D1D1D6]/50 animate-fade-in">
+        <div data-testid="mobile-menu" className="lg:hidden bg-[#7A527A] border-t border-white/15 animate-fade-in">
           <div className="px-6 py-4 flex flex-col gap-3">
             {navLinks.map(link => (
               <Link
                 key={link.to}
                 to={link.to}
                 className={`font-body text-base py-2 transition-colors ${
-                  location.pathname === link.to ? 'text-brand-purple font-medium' : 'text-brand-text-muted hover:text-brand-purple'
+                  location.pathname === link.to ? 'text-white font-medium' : 'text-white/75 hover:text-white'
                 }`}
                 onClick={() => setMobileOpen(false)}
               >
