@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Save, Plus, Trash2, Image as ImageIcon, CheckCircle } from 'lucide-react';
+import { Save, Plus, Trash2, Image as ImageIcon, CheckCircle, FolderOpen } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
 import ReactQuill from 'react-quill-new';
@@ -30,12 +31,18 @@ export default function AdminSettings() {
   const [saving, setSaving] = useState(false);
   const [newHeroUrl, setNewHeroUrl] = useState('');
   const [newHeroTitle, setNewHeroTitle] = useState('');
+  const [showPhotoPicker, setShowPhotoPicker] = useState(false);
+  const [repoPhotos, setRepoPhotos] = useState([]);
 
   useEffect(() => {
     axios.get(`${API}/settings`, { withCredentials: true }).then(r => {
       if (r.data && Object.keys(r.data).length) setSettings(prev => ({ ...prev, ...r.data }));
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant, runs once on mount
+
+  const loadRepoPhotos = useCallback(() => {
+    axios.get(`${API}/photos`, { withCredentials: true }).then(r => setRepoPhotos(r.data.photos || [])).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSave = async () => {
     setSaving(true);
@@ -56,6 +63,28 @@ export default function AdminSettings() {
     }));
     setNewHeroUrl('');
     setNewHeroTitle('');
+  };
+
+  const addHeroFromRepo = (photo) => {
+    const photoUrl = `${API}/photos/${photo.id}/file`;
+    const alreadyExists = (settings.hero_images || []).some(h => h.url === photoUrl);
+    if (alreadyExists) {
+      toast.info('This photo is already in your hero library.');
+      setShowPhotoPicker(false);
+      return;
+    }
+    const newId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+    setSettings(prev => ({
+      ...prev,
+      hero_images: [...(prev.hero_images || []), { id: newId, url: photoUrl, title: photo.title || photo.original_filename || 'Uploaded Photo' }]
+    }));
+    toast.success(`"${photo.title || photo.original_filename}" added to hero library.`);
+    setShowPhotoPicker(false);
+  };
+
+  const openPhotoPicker = () => {
+    loadRepoPhotos();
+    setShowPhotoPicker(true);
   };
 
   const removeHeroImage = (id) => {
@@ -123,11 +152,31 @@ export default function AdminSettings() {
                 </div>
               </div>
 
-              {/* Add new image — top, always visible */}
-              <div className="flex gap-2 mb-6 p-4 rounded-xl bg-brand-white border-2 border-dashed border-brand-purple/30">
-                <Input value={newHeroTitle} onChange={e => setNewHeroTitle(e.target.value)} placeholder="Image title" className="w-48 font-body" />
-                <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1 font-body" />
-                <Button onClick={addHeroImage} className="bg-brand-purple hover:bg-brand-purple-dark text-white font-body shrink-0 rounded-full" data-testid="add-hero-image-btn"><Plus size={16} className="mr-1" /> Add Image</Button>
+              {/* Add new image — two methods */}
+              <div className="mb-6 p-5 rounded-xl bg-brand-white border-2 border-dashed border-brand-purple/30 space-y-4">
+                <p className="font-body text-xs font-medium text-brand-text-muted uppercase tracking-wider">Add a Hero Image</p>
+
+                {/* Method 1: Choose from uploaded photos */}
+                <div className="flex items-center gap-3">
+                  <Button onClick={openPhotoPicker} variant="outline" className="font-body border-brand-purple/40 text-brand-purple hover:bg-brand-purple/5 rounded-full" data-testid="choose-from-photos-btn">
+                    <FolderOpen size={16} className="mr-2" /> Choose from Photo Repository
+                  </Button>
+                  <span className="font-body text-xs text-brand-text-muted">Select a photo you've already uploaded</span>
+                </div>
+
+                {/* Divider */}
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 h-px bg-brand-border" />
+                  <span className="font-body text-xs text-brand-text-muted">or add by URL</span>
+                  <div className="flex-1 h-px bg-brand-border" />
+                </div>
+
+                {/* Method 2: Paste URL */}
+                <div className="flex gap-2">
+                  <Input value={newHeroTitle} onChange={e => setNewHeroTitle(e.target.value)} placeholder="Image title" className="w-48 font-body" />
+                  <Input value={newHeroUrl} onChange={e => setNewHeroUrl(e.target.value)} placeholder="Paste image URL..." className="flex-1 font-body" />
+                  <Button onClick={addHeroImage} className="bg-brand-purple hover:bg-brand-purple-dark text-white font-body shrink-0 rounded-full" data-testid="add-hero-image-btn"><Plus size={16} className="mr-1" /> Add URL</Button>
+                </div>
               </div>
 
               {/* Image grid */}
@@ -256,6 +305,56 @@ export default function AdminSettings() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Photo Repository Picker Dialog */}
+      <Dialog open={showPhotoPicker} onOpenChange={setShowPhotoPicker}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="font-heading text-2xl">Choose from Photo Repository</DialogTitle>
+            <DialogDescription className="font-body text-sm text-brand-text-muted">Select an uploaded photo to add as a hero image.</DialogDescription>
+          </DialogHeader>
+          {repoPhotos.length === 0 ? (
+            <div className="text-center py-12">
+              <ImageIcon size={40} className="mx-auto text-brand-text-muted/30 mb-3" />
+              <p className="font-body text-sm text-brand-text-muted">No photos uploaded yet.</p>
+              <p className="font-body text-xs text-brand-text-muted mt-1">Go to Photos in the sidebar to upload images first.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+              {repoPhotos.map(photo => {
+                const photoUrl = `${API}/photos/${photo.id}/file`;
+                const alreadyInLibrary = (settings.hero_images || []).some(h => h.url === photoUrl);
+                return (
+                  <button
+                    key={photo.id}
+                    onClick={() => !alreadyInLibrary && addHeroFromRepo(photo)}
+                    disabled={alreadyInLibrary}
+                    data-testid={`repo-photo-${photo.id}`}
+                    className={`rounded-xl overflow-hidden border-2 transition-all text-left ${
+                      alreadyInLibrary
+                        ? 'border-green-300 opacity-60 cursor-not-allowed'
+                        : 'border-transparent hover:border-brand-purple hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] cursor-pointer'
+                    }`}
+                  >
+                    <div className="aspect-video relative">
+                      <img src={photoUrl} alt={photo.alt_text || photo.title} className="w-full h-full object-cover" loading="lazy" />
+                      {alreadyInLibrary && (
+                        <div className="absolute inset-0 bg-white/40 flex items-center justify-center">
+                          <span className="bg-green-600 text-white text-xs font-body px-3 py-1 rounded-full flex items-center gap-1"><CheckCircle size={12} /> Already added</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 bg-white">
+                      <p className="font-body text-sm font-medium text-brand-text truncate">{photo.title || photo.original_filename}</p>
+                      {photo.description && <p className="font-body text-xs text-brand-text-muted truncate mt-0.5">{photo.description}</p>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
