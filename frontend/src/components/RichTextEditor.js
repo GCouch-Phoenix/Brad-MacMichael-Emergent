@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
-import ReactQuill from 'react-quill-new';
+import ReactQuill, { Quill } from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import axios from 'axios';
 import { Image as ImageIcon, AlignLeft, AlignRight, Maximize2 } from 'lucide-react';
@@ -7,6 +7,32 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '../components/ui/button';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+// Custom Image blot that preserves the style attribute (for float alignment)
+const BaseImage = Quill.import('formats/image');
+class StyledImage extends BaseImage {
+  static create(value) {
+    const node = super.create(value);
+    return node;
+  }
+  static formats(domNode) {
+    const formats = {};
+    if (domNode.getAttribute('style')) formats.style = domNode.getAttribute('style');
+    if (domNode.getAttribute('alt')) formats.alt = domNode.getAttribute('alt');
+    return formats;
+  }
+  format(name, value) {
+    if (name === 'style' || name === 'alt') {
+      if (value) this.domNode.setAttribute(name, value);
+      else this.domNode.removeAttribute(name);
+    } else {
+      super.format(name, value);
+    }
+  }
+}
+StyledImage.blotName = 'image';
+StyledImage.tagName = 'IMG';
+Quill.register(StyledImage, true);
 
 export default function RichTextEditor({ value, onChange, placeholder }) {
   const quillRef = useRef(null);
@@ -64,10 +90,17 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
       imageAlignments.current[photoUrl] = alignment;
     }
 
-    // Insert via Quill (will show full-width in editor)
+    // Insert image embed
     editor.insertEmbed(range.index, 'image', photoUrl);
-    editor.setSelection(range.index + 1);
 
+    // Apply the style format directly on the blot so it shows in the editor
+    if (alignment !== 'full') {
+      const side = alignment;
+      const marginStyle = side === 'left' ? 'margin: 0 1.5rem 1rem 0;' : 'margin: 0 0 1rem 1.5rem;';
+      editor.formatText(range.index, 1, 'style', `float: ${side}; width: 33%; ${marginStyle} border-radius: 0.5rem;`);
+    }
+
+    editor.setSelection(range.index + 1);
     setShowAlignment(false);
     setSelectedPhoto(null);
   }, [selectedPhoto]);
@@ -114,7 +147,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
   }), [openPhotoPicker]);
 
   const formats = useMemo(() => [
-    'header', 'bold', 'italic', 'underline', 'list', 'link', 'image'
+    'header', 'bold', 'italic', 'underline', 'list', 'link', 'image', 'style', 'alt'
   ], []);
 
   return (
