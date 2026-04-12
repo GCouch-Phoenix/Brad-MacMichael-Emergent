@@ -11,6 +11,11 @@ import { format } from 'date-fns';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+function saveButtonLabel(saving, editing) {
+  if (saving) return 'Saving...';
+  return editing ? 'Update' : 'Create';
+}
+
 export default function AdminEvents() {
   const [events, setEvents] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -118,7 +123,7 @@ export default function AdminEvents() {
             </div>
             <div className="flex gap-3 pt-4">
               <Button data-testid="save-event-btn" onClick={handleSave} disabled={saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">
-                {saving ? 'Saving...' : (editing ? 'Update' : 'Create')}
+                {saveButtonLabel(saving, editing)}
               </Button>
               <Button variant="outline" onClick={resetForm} className="rounded-full font-body">Cancel</Button>
             </div>

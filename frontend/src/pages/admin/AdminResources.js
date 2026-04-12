@@ -10,6 +10,11 @@ import { Toaster } from '../../components/ui/sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+function saveButtonLabel(saving, editing) {
+  if (saving) return 'Saving...';
+  return editing ? 'Update' : 'Create';
+}
+
 export default function AdminResources() {
   const [resources, setResources] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -107,7 +112,7 @@ export default function AdminResources() {
               <Input type="number" value={form.order} onChange={e => setForm({ ...form, order: parseInt(e.target.value) || 0 })} />
             </div>
             <Button data-testid="save-resource-btn" onClick={handleSave} disabled={saving} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
-              {saving ? 'Saving...' : (editing ? 'Update' : 'Create')}
+              {saveButtonLabel(saving, editing)}
             </Button>
           </div>
         </DialogContent>

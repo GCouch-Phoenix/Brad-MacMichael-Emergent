@@ -13,6 +13,11 @@ import RichTextEditor from '../../components/RichTextEditor';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const ALL_TAGS = ["City Events", "City Accomplishments", "What's Next", "Geneva Citizens", "Geneva Businesses", "General"];
 
+function saveButtonLabel(saving, editing) {
+  if (saving) return 'Saving...';
+  return editing ? 'Update Post' : 'Create Post';
+}
+
 export default function AdminBlogs() {
   const [blogs, setBlogs] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -144,7 +149,7 @@ export default function AdminBlogs() {
             </div>
             <div className="flex gap-3 pt-4">
               <Button data-testid="save-blog-btn" onClick={handleSave} disabled={saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">
-                {saving ? 'Saving...' : (editing ? 'Update Post' : 'Create Post')}
+                {saveButtonLabel(saving, editing)}
               </Button>
               <Button variant="outline" onClick={resetForm} className="rounded-full font-body">Cancel</Button>
             </div>

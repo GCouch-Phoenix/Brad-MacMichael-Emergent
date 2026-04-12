@@ -11,6 +11,11 @@ import { Toaster } from '../../components/ui/sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+function gallerySaveLabel(saving, editing) {
+  if (saving) return 'Saving...';
+  return editing ? 'Update Gallery' : 'Create Gallery';
+}
+
 export default function AdminPhotos() {
   const [photos, setPhotos] = useState([]);
   const [galleries, setGalleries] = useState([]);
@@ -255,7 +260,7 @@ export default function AdminPhotos() {
               {photos.length === 0 && <p className="font-body text-xs text-brand-text-muted">Upload photos first to add them to a gallery.</p>}
             </div>
             <Button data-testid="save-gallery-btn" onClick={handleSaveGallery} disabled={savingGallery} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
-              {savingGallery ? 'Saving...' : (editingGallery ? 'Update Gallery' : 'Create Gallery')}
+              {gallerySaveLabel(savingGallery, editingGallery)}
             </Button>
           </div>
         </DialogContent>

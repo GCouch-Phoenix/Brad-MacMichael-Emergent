@@ -57,7 +57,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
     setSelectedPhoto(photo);
     setShowPicker(false);
     setShowAlignment(true);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- only uses setState, stable by definition
 
   // Apply stored alignment styles to all tracked images in the HTML
   const applyAlignments = useCallback((html) => {
@@ -77,7 +77,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
       });
     }
     return result;
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- reads from imageAlignments ref, no reactive deps
 
   const handleAlignmentChoice = useCallback((alignment) => {
     const editor = quillRef.current?.getEditor();
@@ -122,7 +122,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
     while ((match = regex.exec(html)) !== null) {
       imageAlignments.current[match[1]] = match[2];
     }
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- reads from imageAlignments ref, no reactive deps
 
   // Parse existing alignments from the initial value on first render
   const initialized = useRef(false);
