@@ -21,6 +21,27 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { checkAuth(); }, [checkAuth]);
 
+  // Auto-refresh: intercept 401 responses, try to refresh the token, and retry
+  useEffect(() => {
+    const interceptor = axios.interceptors.response.use(
+      response => response,
+      async error => {
+        const originalRequest = error.config;
+        if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/')) {
+          originalRequest._retry = true;
+          try {
+            await axios.post(`${API}/auth/refresh`, {}, { withCredentials: true });
+            return axios(originalRequest);
+          } catch {
+            setUser(false);
+          }
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => axios.interceptors.response.eject(interceptor);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const login = useCallback(async (email, password) => {
     const { data } = await axios.post(`${API}/auth/login`, { email, password }, { withCredentials: true });
     setUser(data);
