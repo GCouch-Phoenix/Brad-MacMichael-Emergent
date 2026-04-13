@@ -45,7 +45,7 @@ export default function ResourcesPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="font-heading text-lg font-semibold text-brand-text mb-2 group-hover:text-brand-purple transition-colors">{resource.title}</h3>
-                  <p className="font-body text-sm text-brand-text-muted leading-relaxed">{resource.description}</p>
+                  <p className="font-body text-base text-brand-text-muted leading-relaxed">{resource.description}</p>
                 </div>
                 <ExternalLink size={18} className="text-brand-text-muted group-hover:text-brand-purple transition-colors flex-shrink-0 mt-1" />
               </div>

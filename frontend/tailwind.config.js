@@ -50,7 +50,7 @@ module.exports = {
         },
       },
       fontFamily: {
-        heading: ['Cormorant Garamond', 'serif'],
+        heading: ['Merriweather', 'serif'],
         body: ['Outfit', 'sans-serif'],
       },
       borderRadius: {
