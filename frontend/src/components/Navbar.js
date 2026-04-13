@@ -20,7 +20,7 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-16">
         <div className="flex items-center justify-between h-16 md:h-20">
           <Link to="/" data-testid="logo-link" className="font-heading text-xl md:text-2xl font-semibold text-white tracking-tight hover:text-white/80 transition-colors" onClick={() => window.scrollTo(0, 0)}>
-            Councilman Brad MacMichael
+            Brad MacMichael
           </Link>
           <div className="hidden lg:flex items-center gap-8">
             {navLinks.map(link => (
