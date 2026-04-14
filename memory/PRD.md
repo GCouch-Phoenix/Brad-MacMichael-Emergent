@@ -71,6 +71,7 @@ Build a modern, responsive personal website for Geneva, Ohio City Councilman Bra
 - Frontend: 100% (all role-based access and CRUD tests passed)
 - Regression: All existing CRUD endpoints verified working with role decorators
 - Fixed: Timezone comparison bug in /api/auth/reset-requests
+- Code quality fixes applied (April 14, 2026): hardcoded secret, React key anti-pattern, backend complexity refactoring, shared GalleryLightbox component
 
 ## Prioritized Backlog
 

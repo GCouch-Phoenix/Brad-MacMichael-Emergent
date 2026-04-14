@@ -111,8 +111,8 @@ export default function AdminUsers() {
       {resetRequests.length > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
           <h3 className="font-body text-sm font-semibold text-amber-800 mb-2">Pending Password Reset Requests</h3>
-          {resetRequests.map((req, i) => (
-            <div key={i} className="flex items-center justify-between py-2 border-b border-amber-100 last:border-0">
+          {resetRequests.map((req) => (
+            <div key={req.token} className="flex items-center justify-between py-2 border-b border-amber-100 last:border-0">
               <span className="font-body text-sm text-amber-700">{req.email}</span>
               <div className="flex items-center gap-2">
                 <code className="font-mono text-xs bg-amber-100 px-2 py-1 rounded text-amber-900">{req.token}</code>

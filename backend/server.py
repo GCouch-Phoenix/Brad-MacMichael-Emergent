@@ -261,6 +261,23 @@ async def create_user(data: CreateUserInput, request: Request):
     result = await db.users.insert_one(doc)
     return {"id": str(result.inserted_id), "email": email, "name": data.name, "role": data.role}
 
+async def _validate_role_change(user_id: str, new_role: str):
+    """Validate role change: ensure valid role and prevent removing the last admin."""
+    if new_role not in ["admin", "editor", "viewer"]:
+        raise HTTPException(status_code=400, detail="Invalid role.")
+    if new_role != "admin":
+        target = await db.users.find_one({"_id": ObjectId(user_id)})
+        if target and target.get("role") == "admin":
+            admin_count = await db.users.count_documents({"role": "admin"})
+            if admin_count <= 1:
+                raise HTTPException(status_code=400, detail="Cannot remove the last admin.")
+
+async def _validate_email_unique(user_id: str, email: str):
+    """Validate email uniqueness excluding the current user."""
+    existing = await db.users.find_one({"email": email, "_id": {"$ne": ObjectId(user_id)}})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already in use.")
+
 @api_router.put("/users/{user_id}")
 async def update_user(user_id: str, data: UpdateUserInput, request: Request):
     current = await get_current_user(request)
@@ -269,21 +286,11 @@ async def update_user(user_id: str, data: UpdateUserInput, request: Request):
     if data.name is not None:
         update["name"] = data.name
     if data.role is not None:
-        if data.role not in ["admin", "editor", "viewer"]:
-            raise HTTPException(status_code=400, detail="Invalid role.")
-        # Prevent removing the last admin
-        if data.role != "admin":
-            target = await db.users.find_one({"_id": ObjectId(user_id)})
-            if target and target.get("role") == "admin":
-                admin_count = await db.users.count_documents({"role": "admin"})
-                if admin_count <= 1:
-                    raise HTTPException(status_code=400, detail="Cannot remove the last admin.")
+        await _validate_role_change(user_id, data.role)
         update["role"] = data.role
     if data.email is not None:
         email = data.email.strip().lower()
-        existing = await db.users.find_one({"email": email, "_id": {"$ne": ObjectId(user_id)}})
-        if existing:
-            raise HTTPException(status_code=400, detail="Email already in use.")
+        await _validate_email_unique(user_id, email)
         update["email"] = email
     if not update:
         raise HTTPException(status_code=400, detail="No fields to update.")
@@ -881,15 +888,14 @@ async def seed_site_settings():
     await db.site_settings.insert_one(doc)
     logger.info("Default site settings seeded")
 
-async def migrate_hero_format():
-    """Migrate existing settings to new hero image format if needed."""
-    existing = await db.site_settings.find_one({"id": "main"})
-    if not existing or "page_heroes" in existing:
-        return
-    hero_images = existing.get("hero_images", [])
+def _ensure_hero_ids(hero_images: list):
+    """Ensure all hero image entries have unique IDs."""
     for img in hero_images:
         if "id" not in img:
             img["id"] = str(uuid.uuid4())
+
+def _add_stock_heroes(hero_images: list):
+    """Add missing stock hero images to the list."""
     stock = {
         "https://images.unsplash.com/photo-1641496281804-3d8c436d43e0": "Geneva Downtown",
         "https://images.unsplash.com/photo-1654868537177-86c35bb6b226": "Community Gathering",
@@ -899,12 +905,27 @@ async def migrate_hero_format():
     for url_prefix, title in stock.items():
         if not any(url_prefix in eu for eu in existing_urls):
             hero_images.append({"id": str(uuid.uuid4()), "url": url_prefix + "?crop=entropy&cs=srgb&fm=jpg&q=85", "title": title})
-    ids = [img["id"] for img in hero_images]
-    page_heroes = {
-        "home": ids[0] if ids else None, "about": ids[1] if len(ids) > 1 else None,
-        "blog": None, "events": ids[2] if len(ids) > 2 else None,
-        "resources": None, "photos": None, "contact": ids[3] if len(ids) > 3 else None
+
+def _build_page_hero_assignments(hero_ids: list) -> dict:
+    """Build default page-to-hero assignments from available hero IDs."""
+    return {
+        "home": hero_ids[0] if hero_ids else None,
+        "about": hero_ids[1] if len(hero_ids) > 1 else None,
+        "blog": None,
+        "events": hero_ids[2] if len(hero_ids) > 2 else None,
+        "resources": None, "photos": None,
+        "contact": hero_ids[3] if len(hero_ids) > 3 else None,
     }
+
+async def migrate_hero_format():
+    """Migrate existing settings to new hero image format if needed."""
+    existing = await db.site_settings.find_one({"id": "main"})
+    if not existing or "page_heroes" in existing:
+        return
+    hero_images = existing.get("hero_images", [])
+    _ensure_hero_ids(hero_images)
+    _add_stock_heroes(hero_images)
+    page_heroes = _build_page_hero_assignments([img["id"] for img in hero_images])
     await db.site_settings.update_one({"id": "main"}, {"$set": {"hero_images": hero_images, "page_heroes": page_heroes}})
     logger.info("Migrated site settings to new hero image format")
 
