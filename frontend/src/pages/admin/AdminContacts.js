@@ -24,7 +24,7 @@ export default function AdminContacts() {
       setContacts(prev => prev.map(c => c.id === id ? { ...c, read: true } : c));
       setStats(prev => ({ ...prev, unread: Math.max(0, prev.unread - 1) }));
     } catch (err) {
-      console.error('Failed to mark contact as read:', err);
+      // Silently handle - UI already shows the message as unread
     }
   };
 
