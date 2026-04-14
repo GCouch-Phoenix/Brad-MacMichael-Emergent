@@ -18,6 +18,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import json
+import secrets
 
 # ── MongoDB ──────────────────────────────────────────────────────────
 mongo_url = os.environ['MONGO_URL']
@@ -76,6 +77,13 @@ async def get_current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
+def require_role(user: dict, allowed_roles: list):
+    """Check if user has one of the allowed roles. Raises 403 if not."""
+    role = user.get("role", "viewer")
+    if role not in allowed_roles:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    return role
+
 # ── Storage Helpers ──────────────────────────────────────────────────
 def init_storage():
     global storage_key
@@ -106,6 +114,28 @@ api_router = APIRouter(prefix="/api")
 class LoginInput(BaseModel):
     email: str
     password: str
+
+class CreateUserInput(BaseModel):
+    email: str
+    password: str
+    name: str = ""
+    role: str = "viewer"
+
+class UpdateUserInput(BaseModel):
+    name: Optional[str] = None
+    role: Optional[str] = None
+    email: Optional[str] = None
+
+class ChangePasswordInput(BaseModel):
+    current_password: str
+    new_password: str
+
+class ResetPasswordInput(BaseModel):
+    token: str
+    new_password: str
+
+class ForgotPasswordInput(BaseModel):
+    email: str
 
 class BlogInput(BaseModel):
     title: str
@@ -201,6 +231,157 @@ async def refresh_token(request: Request, response: Response):
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
+# ── User Management Endpoints (Admin only) ───────────────────────────
+@api_router.get("/users")
+async def list_users(request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin"])
+    users = await db.users.find({}, {"password_hash": 0}).to_list(200)
+    for u in users:
+        u["_id"] = str(u["_id"])
+    return {"users": users}
+
+@api_router.post("/users")
+async def create_user(data: CreateUserInput, request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin"])
+    email = data.email.strip().lower()
+    if data.role not in ["admin", "editor", "viewer"]:
+        raise HTTPException(status_code=400, detail="Invalid role. Must be admin, editor, or viewer.")
+    if len(data.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    existing = await db.users.find_one({"email": email})
+    if existing:
+        raise HTTPException(status_code=400, detail="A user with this email already exists.")
+    doc = {
+        "email": email, "password_hash": hash_password(data.password),
+        "name": data.name, "role": data.role,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    result = await db.users.insert_one(doc)
+    return {"id": str(result.inserted_id), "email": email, "name": data.name, "role": data.role}
+
+@api_router.put("/users/{user_id}")
+async def update_user(user_id: str, data: UpdateUserInput, request: Request):
+    current = await get_current_user(request)
+    require_role(current, ["admin"])
+    update = {}
+    if data.name is not None:
+        update["name"] = data.name
+    if data.role is not None:
+        if data.role not in ["admin", "editor", "viewer"]:
+            raise HTTPException(status_code=400, detail="Invalid role.")
+        # Prevent removing the last admin
+        if data.role != "admin":
+            target = await db.users.find_one({"_id": ObjectId(user_id)})
+            if target and target.get("role") == "admin":
+                admin_count = await db.users.count_documents({"role": "admin"})
+                if admin_count <= 1:
+                    raise HTTPException(status_code=400, detail="Cannot remove the last admin.")
+        update["role"] = data.role
+    if data.email is not None:
+        email = data.email.strip().lower()
+        existing = await db.users.find_one({"email": email, "_id": {"$ne": ObjectId(user_id)}})
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already in use.")
+        update["email"] = email
+    if not update:
+        raise HTTPException(status_code=400, detail="No fields to update.")
+    result = await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": update})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found.")
+    updated = await db.users.find_one({"_id": ObjectId(user_id)}, {"password_hash": 0})
+    updated["_id"] = str(updated["_id"])
+    return updated
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, request: Request):
+    current = await get_current_user(request)
+    require_role(current, ["admin"])
+    if user_id == current.get("_id"):
+        raise HTTPException(status_code=400, detail="Cannot delete yourself.")
+    target = await db.users.find_one({"_id": ObjectId(user_id)})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if target.get("role") == "admin":
+        admin_count = await db.users.count_documents({"role": "admin"})
+        if admin_count <= 1:
+            raise HTTPException(status_code=400, detail="Cannot delete the last admin.")
+    await db.users.delete_one({"_id": ObjectId(user_id)})
+    return {"message": "User deleted."}
+
+@api_router.post("/users/{user_id}/reset-password")
+async def admin_reset_password(user_id: str, request: Request):
+    current = await get_current_user(request)
+    require_role(current, ["admin"])
+    body = await request.json()
+    new_password = body.get("password", "")
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    result = await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"password_hash": hash_password(new_password)}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return {"message": "Password reset successfully."}
+
+# ── Self-service Password ────────────────────────────────────────────
+@api_router.put("/auth/change-password")
+async def change_password(data: ChangePasswordInput, request: Request):
+    user = await get_current_user(request)
+    full_user = await db.users.find_one({"_id": ObjectId(user["_id"])})
+    if not verify_password(data.current_password, full_user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    await db.users.update_one({"_id": ObjectId(user["_id"])}, {"$set": {"password_hash": hash_password(data.new_password)}})
+    return {"message": "Password changed successfully."}
+
+# ── Forgot / Reset Password ──────────────────────────────────────────
+@api_router.post("/auth/forgot-password")
+async def forgot_password(data: ForgotPasswordInput):
+    email = data.email.strip().lower()
+    user = await db.users.find_one({"email": email})
+    # Always return success to prevent email enumeration
+    if user:
+        token = secrets.token_urlsafe(32)
+        await db.password_reset_tokens.insert_one({
+            "token": token, "user_id": str(user["_id"]), "email": email,
+            "expires_at": datetime.now(timezone.utc) + timedelta(hours=24),
+            "used": False, "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        logger.info(f"Password reset token generated for {email}: {token}")
+    return {"message": "If an account exists with that email, a reset request has been created. Please contact your administrator for the reset code."}
+
+@api_router.post("/auth/reset-password")
+async def reset_password(data: ResetPasswordInput):
+    record = await db.password_reset_tokens.find_one({"token": data.token, "used": False})
+    if not record:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
+    if record["expires_at"] < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Reset code has expired.")
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    await db.users.update_one({"_id": ObjectId(record["user_id"])}, {"$set": {"password_hash": hash_password(data.new_password)}})
+    await db.password_reset_tokens.update_one({"_id": record["_id"]}, {"$set": {"used": True}})
+    return {"message": "Password has been reset. You can now log in."}
+
+@api_router.get("/auth/reset-requests")
+async def list_reset_requests(request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin"])
+    requests_list = await db.password_reset_tokens.find({"used": False}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    # Filter out expired - handle both timezone-aware and naive datetimes
+    now = datetime.now(timezone.utc)
+    active = []
+    for r in requests_list:
+        expires_at = r.get("expires_at")
+        if expires_at:
+            # Make expires_at timezone-aware if it's naive
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at > now:
+                active.append(r)
+    return {"requests": active}
+
 # ── Blog Endpoints ───────────────────────────────────────────────────
 @api_router.get("/blogs")
 async def list_blogs(tag: Optional[str] = None, limit: int = 50, skip: int = 0, published_only: bool = True):
@@ -222,7 +403,8 @@ async def get_blog(blog_id: str):
 
 @api_router.post("/blogs")
 async def create_blog(data: BlogInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     now = datetime.now(timezone.utc).isoformat()
     doc = {
         "id": str(uuid.uuid4()),
@@ -242,7 +424,8 @@ async def create_blog(data: BlogInput, request: Request):
 
 @api_router.put("/blogs/{blog_id}")
 async def update_blog(blog_id: str, data: BlogInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     update = {
         "title": data.title,
         "content": data.content,
@@ -261,7 +444,8 @@ async def update_blog(blog_id: str, data: BlogInput, request: Request):
 
 @api_router.delete("/blogs/{blog_id}")
 async def delete_blog(blog_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     result = await db.blogs.delete_one({"id": blog_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Blog not found")
@@ -283,7 +467,8 @@ async def get_event(event_id: str):
 
 @api_router.post("/events")
 async def create_event(data: EventInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     doc = {
         "id": str(uuid.uuid4()),
         "title": data.title,
@@ -300,7 +485,8 @@ async def create_event(data: EventInput, request: Request):
 
 @api_router.put("/events/{event_id}")
 async def update_event(event_id: str, data: EventInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     update = {
         "title": data.title, "date": data.date, "time": data.time,
         "location": data.location, "details": data.details, "image_url": data.image_url
@@ -313,7 +499,8 @@ async def update_event(event_id: str, data: EventInput, request: Request):
 
 @api_router.delete("/events/{event_id}")
 async def delete_event(event_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     result = await db.events.delete_one({"id": event_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Event not found")
@@ -338,7 +525,8 @@ async def get_gallery(gallery_id: str):
 
 @api_router.post("/galleries")
 async def create_gallery(data: GalleryInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     doc = {
         "id": str(uuid.uuid4()),
         "title": data.title, "date": data.date,
@@ -351,7 +539,8 @@ async def create_gallery(data: GalleryInput, request: Request):
 
 @api_router.put("/galleries/{gallery_id}")
 async def update_gallery(gallery_id: str, data: GalleryInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     update = {"title": data.title, "date": data.date, "description": data.description, "photo_ids": data.photo_ids}
     result = await db.galleries.update_one({"id": gallery_id}, {"$set": update})
     if result.matched_count == 0:
@@ -361,7 +550,8 @@ async def update_gallery(gallery_id: str, data: GalleryInput, request: Request):
 
 @api_router.delete("/galleries/{gallery_id}")
 async def delete_gallery(gallery_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     result = await db.galleries.delete_one({"id": gallery_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Gallery not found")
@@ -419,7 +609,8 @@ async def serve_photo(photo_id: str):
 
 @api_router.put("/photos/{photo_id}")
 async def update_photo(photo_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     body = await request.json()
     update = {}
     for field in ["title", "description", "cutline", "alt_text"]:
@@ -435,7 +626,8 @@ async def update_photo(photo_id: str, request: Request):
 
 @api_router.delete("/photos/{photo_id}")
 async def delete_photo(photo_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     result = await db.photos.update_one({"id": photo_id}, {"$set": {"is_deleted": True}})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Photo not found")
@@ -449,7 +641,8 @@ async def list_resources():
 
 @api_router.post("/resources")
 async def create_resource(data: ResourceInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     doc = {
         "id": str(uuid.uuid4()),
         "title": data.title, "url": data.url, "description": data.description,
@@ -462,7 +655,8 @@ async def create_resource(data: ResourceInput, request: Request):
 
 @api_router.put("/resources/{resource_id}")
 async def update_resource(resource_id: str, data: ResourceInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     update = {"title": data.title, "url": data.url, "description": data.description,
               "thumbnail_photo_id": data.thumbnail_photo_id, "order": data.order}
     result = await db.resources.update_one({"id": resource_id}, {"$set": update})
@@ -473,7 +667,8 @@ async def update_resource(resource_id: str, data: ResourceInput, request: Reques
 
 @api_router.delete("/resources/{resource_id}")
 async def delete_resource(resource_id: str, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     result = await db.resources.delete_one({"id": resource_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Resource not found")
@@ -517,7 +712,8 @@ async def get_settings():
 
 @api_router.put("/settings")
 async def update_settings(data: SiteSettingsInput, request: Request):
-    await get_current_user(request)
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
     update = {}
     for field, value in data.model_dump(exclude_none=True).items():
         update[field] = value
@@ -572,6 +768,7 @@ async def create_indexes():
     await db.photos.create_index("id", unique=True)
     await db.resources.create_index("id", unique=True)
     await db.contacts.create_index("id", unique=True)
+    await db.password_reset_tokens.create_index("token", unique=True)
 
 async def seed_admin():
     """Seed or update admin user from environment variables."""

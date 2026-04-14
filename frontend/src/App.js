@@ -21,6 +21,7 @@ import AdminPhotos from "./pages/admin/AdminPhotos";
 import AdminResources from "./pages/admin/AdminResources";
 import AdminContacts from "./pages/admin/AdminContacts";
 import AdminSettings from "./pages/admin/AdminSettings";
+import AdminUsers from "./pages/admin/AdminUsers";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -71,6 +72,7 @@ function App() {
             <Route path="resources" element={<AdminResources />} />
             <Route path="contacts" element={<AdminContacts />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="users" element={<AdminUsers />} />
           </Route>
         </Routes>
       </BrowserRouter>
