@@ -28,14 +28,16 @@ export default function ResourcesPage() {
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {resources.map((resource, i) => (
+          {resources.map((resource, i) => {
+            const isPurple = i % 2 === 1;
+            return (
             <a
               key={resource.id}
               href={resource.url}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`resource-item-${i}`}
-              className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(153,102,153,0.12)] transition-all duration-300 p-8 group block"
+              className={`rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(153,102,153,0.12)] transition-all duration-300 p-8 group block ${isPurple ? 'bg-brand-purple' : 'bg-white'}`}
             >
               {resource.thumbnail_photo_id && (
                 <div className="aspect-video rounded-xl overflow-hidden mb-4">
@@ -44,13 +46,14 @@ export default function ResourcesPage() {
               )}
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-heading text-lg font-semibold text-brand-text mb-2 group-hover:text-brand-purple transition-colors">{resource.title}</h3>
-                  <p className="font-body text-base text-brand-text-muted leading-relaxed">{resource.description}</p>
+                  <h3 className={`font-heading text-lg font-semibold mb-2 transition-colors ${isPurple ? 'text-white group-hover:text-white/80' : 'text-brand-text group-hover:text-brand-purple'}`}>{resource.title}</h3>
+                  <p className={`font-body text-base leading-relaxed ${isPurple ? 'text-white/80' : 'text-brand-text-muted'}`}>{resource.description}</p>
                 </div>
-                <ExternalLink size={18} className="text-brand-text-muted group-hover:text-brand-purple transition-colors flex-shrink-0 mt-1" />
+                <ExternalLink size={18} className={`flex-shrink-0 mt-1 transition-colors ${isPurple ? 'text-white/60 group-hover:text-white' : 'text-brand-text-muted group-hover:text-brand-purple'}`} />
               </div>
             </a>
-          ))}
+            );
+          })}
           {resources.length === 0 && (
             <p className="col-span-full text-center font-body text-brand-text-muted py-12">No resources available yet.</p>
           )}

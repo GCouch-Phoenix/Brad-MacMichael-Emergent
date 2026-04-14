@@ -71,38 +71,41 @@ export default function EventsPage() {
                 {selectedDate ? 'No events on this date.' : 'No upcoming events.'}
               </p>
             )}
-            {filteredEvents.map((event, i) => (
+            {filteredEvents.map((event, i) => {
+              const isPurple = i % 2 === 1;
+              return (
               <div
                 key={event.id}
                 data-testid={`event-item-${i}`}
-                className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(153,102,153,0.12)] transition-all duration-300 p-8"
+                className={`rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(153,102,153,0.12)] transition-all duration-300 p-8 ${isPurple ? 'bg-brand-purple' : 'bg-white'}`}
               >
                 <div className="flex flex-wrap items-center gap-4 mb-3">
                   <div className="flex items-center gap-2">
-                    <CalIcon size={16} className="text-brand-purple" />
-                    <span className="font-body text-sm font-medium text-brand-text">
+                    <CalIcon size={16} className={isPurple ? 'text-white/80' : 'text-brand-purple'} />
+                    <span className={`font-body text-sm font-medium ${isPurple ? 'text-white' : 'text-brand-text'}`}>
                       {event.date ? format(new Date(event.date + 'T12:00:00'), 'EEEE, MMMM d, yyyy') : ''}
                     </span>
                   </div>
                   {event.time && (
                     <div className="flex items-center gap-2">
-                      <Clock size={14} className="text-brand-text-muted" />
-                      <span className="font-body text-sm text-brand-text-muted">{event.time}</span>
+                      <Clock size={14} className={isPurple ? 'text-white/60' : 'text-brand-text-muted'} />
+                      <span className={`font-body text-sm ${isPurple ? 'text-white/80' : 'text-brand-text-muted'}`}>{event.time}</span>
                     </div>
                   )}
                 </div>
-                <h3 className="font-heading text-xl md:text-2xl font-semibold text-brand-text mb-2">{event.title}</h3>
+                <h3 className={`font-heading text-xl md:text-2xl font-semibold mb-2 ${isPurple ? 'text-white' : 'text-brand-text'}`}>{event.title}</h3>
                 {event.location && (
                   <div className="flex items-center gap-2 mb-3">
-                    <MapPin size={14} className="text-brand-text-muted" />
-                    <span className="font-body text-sm text-brand-text-muted">{event.location}</span>
+                    <MapPin size={14} className={isPurple ? 'text-white/60' : 'text-brand-text-muted'} />
+                    <span className={`font-body text-sm ${isPurple ? 'text-white/80' : 'text-brand-text-muted'}`}>{event.location}</span>
                   </div>
                 )}
                 {event.details && (
-                  <div className="blog-content font-body text-sm text-brand-text-muted leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.details) }} />
+                  <div className={`blog-content font-body text-sm leading-relaxed ${isPurple ? 'text-white/80' : 'text-brand-text-muted'}`} dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.details) }} />
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
