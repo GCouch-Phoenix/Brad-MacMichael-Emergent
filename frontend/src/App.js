@@ -26,7 +26,7 @@ import AdminUsers from "./pages/admin/AdminUsers";
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="flex items-center justify-center min-h-screen"><div className="animate-spin rounded-full h-8 w-8 border-2 border-brand-purple border-t-transparent"></div></div>;
-  if (!user) return <Navigate to="/admin/login" replace />;
+  if (!user) return <Navigate to="/bridgett/login" replace />;
   return children;
 }
 
@@ -63,8 +63,8 @@ function App() {
           <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />
 
           {/* Admin routes */}
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
+          <Route path="/bridgett/login" element={<AdminLogin />} />
+          <Route path="/bridgett" element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
             <Route index element={<AdminDashboard />} />
             <Route path="blogs" element={<AdminBlogs />} />
             <Route path="events" element={<AdminEvents />} />
@@ -74,6 +74,8 @@ function App() {
             <Route path="settings" element={<AdminSettings />} />
             <Route path="users" element={<AdminUsers />} />
           </Route>
+          {/* Disallow /admin */}
+          <Route path="/admin/*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

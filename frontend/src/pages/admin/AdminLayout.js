@@ -7,14 +7,14 @@ import { Toaster } from '../../components/ui/sonner';
 import { Badge } from '../../components/ui/badge';
 
 const sidebarLinks = [
-  { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', exact: true, roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/blogs', icon: FileText, label: 'Blog Posts', roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/events', icon: CalendarDays, label: 'Events', roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/photos', icon: Image, label: 'Photos', roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/resources', icon: LinkIcon, label: 'Resources', roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/contacts', icon: Mail, label: 'Contact Messages', roles: ['admin', 'editor', 'viewer'] },
-  { to: '/admin/settings', icon: Settings, label: 'Pages & Settings', roles: ['admin', 'editor'] },
-  { to: '/admin/users', icon: Users, label: 'User Management', roles: ['admin'] },
+  { to: '/bridgett', icon: LayoutDashboard, label: 'Dashboard', exact: true, roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/blogs', icon: FileText, label: 'Blog Posts', roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/events', icon: CalendarDays, label: 'Events', roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/photos', icon: Image, label: 'Photos', roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/resources', icon: LinkIcon, label: 'Resources', roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/contacts', icon: Mail, label: 'Contact Messages', roles: ['admin', 'editor', 'viewer'] },
+  { to: '/bridgett/settings', icon: Settings, label: 'Pages & Settings', roles: ['admin', 'editor'] },
+  { to: '/bridgett/users', icon: Users, label: 'User Management', roles: ['admin'] },
 ];
 
 export default function AdminLayout() {
@@ -26,7 +26,7 @@ export default function AdminLayout() {
 
   const handleLogout = async () => {
     await logout();
-    navigate('/admin/login');
+    navigate('/bridgett/login');
   };
 
   const visibleLinks = sidebarLinks.filter(link => link.roles.includes(userRole));

@@ -15,7 +15,7 @@ export default function AdminLogin() {
   const [showForgot, setShowForgot] = useState(false);
 
   useEffect(() => {
-    if (user) navigate('/admin', { replace: true });
+    if (user) navigate('/bridgett', { replace: true });
   }, [user, navigate]);
 
   const handleSubmit = async (e) => {
@@ -24,7 +24,7 @@ export default function AdminLogin() {
     setLoading(true);
     try {
       await login(email, password);
-      navigate('/admin', { replace: true });
+      navigate('/bridgett', { replace: true });
     } catch (err) {
       const detail = err.response?.data?.detail;
       if (typeof detail === 'string') {

@@ -37,7 +37,7 @@ export default function Footer() {
         </div>
         <div className="border-t border-[#5C5C66]/30 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="font-body text-xs text-[#5C5C66]">&copy; {new Date().getFullYear()} Councilman Brad MacMichael. All rights reserved.</p>
-          <Link to="/admin/login" className="font-body text-xs text-[#5C5C66] hover:text-[#D1D1D6] transition-colors">Admin</Link>
+          <Link to="/bridgett/login" className="font-body text-xs text-[#5C5C66] hover:text-[#D1D1D6] transition-colors">Admin</Link>
         </div>
       </div>
     </footer>

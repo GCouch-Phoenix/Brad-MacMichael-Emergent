@@ -94,7 +94,7 @@ export function ForgotPasswordForm() {
     return (
       <div className="text-center">
         <p className="font-body text-sm text-green-600 mb-4">{message}</p>
-        <a href="/admin/login" className="font-body text-sm text-brand-purple hover:underline">Back to Login</a>
+        <a href="/bridgett/login" className="font-body text-sm text-brand-purple hover:underline">Back to Login</a>
       </div>
     );
   }
