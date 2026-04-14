@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { Calendar, ArrowLeft, Tag } from 'lucide-react';
+import { Calendar, ArrowLeft, Tag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
 import { Dialog, DialogContent } from '../components/ui/dialog';
 import { format } from 'date-fns';
@@ -13,7 +13,7 @@ export default function BlogPostPage() {
   const { id } = useParams();
   const [blog, setBlog] = useState(null);
   const [gallery, setGallery] = useState(null);
-  const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  const [lightboxIndex, setLightboxIndex] = useState(-1);
 
   useEffect(() => {
     axios.get(`${API}/blogs/${id}`).then(r => {
@@ -72,10 +72,10 @@ export default function BlogPostPage() {
             <h3 className="font-heading text-2xl font-normal text-brand-text mb-2">{gallery.title}</h3>
             {gallery.description && <p className="font-body text-sm text-brand-text-muted mb-6">{gallery.description}</p>}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {gallery.photos.map(photo => (
+              {gallery.photos.map((photo, i) => (
                 <button
                   key={photo.id}
-                  onClick={() => setLightboxPhoto(photo)}
+                  onClick={() => setLightboxIndex(i)}
                   className="rounded-xl overflow-hidden shadow-[0_4px_15px_rgb(0,0,0,0.06)] hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all group"
                 >
                   <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
@@ -85,22 +85,57 @@ export default function BlogPostPage() {
           </div>
         )}
 
-        {/* Gallery Lightbox */}
-        <Dialog open={!!lightboxPhoto} onOpenChange={() => setLightboxPhoto(null)}>
-          <DialogContent className="max-w-4xl p-0 bg-black/95 border-0">
-            {lightboxPhoto && (
-              <div className="relative">
-                <img src={`${API}/photos/${lightboxPhoto.id}/file`} alt={lightboxPhoto.alt_text || lightboxPhoto.title} className="w-full max-h-[85vh] object-contain" />
-                {(lightboxPhoto.title || lightboxPhoto.cutline) && (
-                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6">
-                    {lightboxPhoto.title && <p className="font-heading text-lg text-white">{lightboxPhoto.title}</p>}
-                    {lightboxPhoto.cutline && <p className="font-body text-sm text-gray-300 mt-1">{lightboxPhoto.cutline}</p>}
+        {/* Gallery Lightbox with Navigation */}
+        {(() => {
+          const photos = gallery?.photos || [];
+          const photo = photos[lightboxIndex];
+          const hasPrev = lightboxIndex > 0;
+          const hasNext = lightboxIndex < photos.length - 1;
+          return (
+            <Dialog open={lightboxIndex >= 0 && !!photo} onOpenChange={() => setLightboxIndex(-1)}>
+              <DialogContent className="max-w-4xl p-0 bg-black/95 border-0">
+                {photo && (
+                  <div className="relative select-none">
+                    <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full max-h-[85vh] object-contain" />
+
+                    {/* Prev button */}
+                    {hasPrev && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setLightboxIndex(i => i - 1); }}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 flex items-center justify-center text-white transition-colors"
+                        data-testid="lightbox-prev"
+                      >
+                        <ChevronLeft size={24} />
+                      </button>
+                    )}
+
+                    {/* Next button */}
+                    {hasNext && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setLightboxIndex(i => i + 1); }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/70 flex items-center justify-center text-white transition-colors"
+                        data-testid="lightbox-next"
+                      >
+                        <ChevronRight size={24} />
+                      </button>
+                    )}
+
+                    {/* Caption + counter */}
+                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6">
+                      <div className="flex items-end justify-between">
+                        <div>
+                          {photo.title && <p className="font-heading text-lg text-white">{photo.title}</p>}
+                          {photo.cutline && <p className="font-body text-sm text-gray-300 mt-1">{photo.cutline}</p>}
+                        </div>
+                        <span className="font-body text-sm text-gray-400">{lightboxIndex + 1} / {photos.length}</span>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </div>
-            )}
-          </DialogContent>
-        </Dialog>
+              </DialogContent>
+            </Dialog>
+          );
+        })()}
       </article>
     </div>
   );
