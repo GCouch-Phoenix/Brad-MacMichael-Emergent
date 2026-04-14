@@ -10,7 +10,7 @@ const sidebarLinks = [
   { to: '/admin/photos', icon: Image, label: 'Photos' },
   { to: '/admin/resources', icon: LinkIcon, label: 'Resources' },
   { to: '/admin/contacts', icon: Mail, label: 'Contact Messages' },
-  { to: '/admin/settings', icon: Settings, label: 'Site Settings' },
+  { to: '/admin/settings', icon: Settings, label: 'Pages & Settings' },
 ];
 
 export default function AdminLayout() {
