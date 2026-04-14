@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Plus, Edit, Trash2 } from 'lucide-react';
+import { Plus, Edit, Trash2, Image as ImageIcon } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Badge } from '../../components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../../components/ui/dialog';
 import { Switch } from '../../components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { toast } from 'sonner';
 import { Toaster } from '../../components/ui/sonner';
 import RichTextEditor from '../../components/RichTextEditor';
@@ -20,6 +21,7 @@ function saveButtonLabel(saving, editing) {
 
 export default function AdminBlogs() {
   const [blogs, setBlogs] = useState([]);
+  const [galleries, setGalleries] = useState([]);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: '', content: '', excerpt: '', tags: [], published: true, featured_image: null, gallery_id: null });
@@ -29,7 +31,11 @@ export default function AdminBlogs() {
     axios.get(`${API}/blogs?published_only=false`, { withCredentials: true }).then(r => setBlogs(r.data.blogs || [])).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- API is a module-level constant
 
-  useEffect(() => { loadBlogs(); }, [loadBlogs]);
+  const loadGalleries = useCallback(() => {
+    axios.get(`${API}/galleries`, { withCredentials: true }).then(r => setGalleries(r.data.galleries || [])).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { loadBlogs(); loadGalleries(); }, [loadBlogs, loadGalleries]);
 
   const resetForm = () => {
     setForm({ title: '', content: '', excerpt: '', tags: [], published: true, featured_image: null, gallery_id: null });
@@ -146,6 +152,25 @@ export default function AdminBlogs() {
             <div className="flex items-center gap-3">
               <Switch checked={form.published} onCheckedChange={(val) => setForm({ ...form, published: val })} data-testid="blog-published-toggle" />
               <span className="font-body text-sm text-brand-text">{form.published ? 'Published' : 'Draft'}</span>
+            </div>
+            <div>
+              <label className="font-body text-sm text-brand-text-muted mb-1 block">
+                <ImageIcon size={14} className="inline mr-1" />Attach Photo Gallery
+              </label>
+              <Select value={form.gallery_id || 'none'} onValueChange={(val) => setForm({ ...form, gallery_id: val === 'none' ? null : val })}>
+                <SelectTrigger className="font-body text-sm" data-testid="blog-gallery-select">
+                  <SelectValue placeholder="No gallery attached" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="font-body text-sm">No gallery</SelectItem>
+                  {galleries.map(g => (
+                    <SelectItem key={g.id} value={g.id} className="font-body text-sm">
+                      {g.title} ({g.photo_ids?.length || 0} photos)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="font-body text-xs text-brand-text-muted mt-1">Gallery will display at the bottom of the blog post. Create galleries in Photos &gt; Galleries.</p>
             </div>
             <div className="flex gap-3 pt-4">
               <Button data-testid="save-blog-btn" onClick={handleSave} disabled={saving} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body px-8">

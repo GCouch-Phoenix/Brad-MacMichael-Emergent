@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
 import { Calendar, ArrowLeft, Tag } from 'lucide-react';
 import { Badge } from '../components/ui/badge';
+import { Dialog, DialogContent } from '../components/ui/dialog';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '../utils/sanitize';
 
@@ -12,6 +13,7 @@ export default function BlogPostPage() {
   const { id } = useParams();
   const [blog, setBlog] = useState(null);
   const [gallery, setGallery] = useState(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState(null);
 
   useEffect(() => {
     axios.get(`${API}/blogs/${id}`).then(r => {
@@ -67,14 +69,38 @@ export default function BlogPostPage() {
         {/* Attached Gallery */}
         {gallery && gallery.photos && gallery.photos.length > 0 && (
           <div className="mt-12 pt-8 border-t border-brand-border">
-            <h3 className="font-heading text-2xl font-normal text-brand-text mb-6">{gallery.title}</h3>
+            <h3 className="font-heading text-2xl font-normal text-brand-text mb-2">{gallery.title}</h3>
+            {gallery.description && <p className="font-body text-sm text-brand-text-muted mb-6">{gallery.description}</p>}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {gallery.photos.map(photo => (
-                <img key={photo.id} src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover rounded-xl" loading="lazy" />
+                <button
+                  key={photo.id}
+                  onClick={() => setLightboxPhoto(photo)}
+                  className="rounded-xl overflow-hidden shadow-[0_4px_15px_rgb(0,0,0,0.06)] hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all group"
+                >
+                  <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                </button>
               ))}
             </div>
           </div>
         )}
+
+        {/* Gallery Lightbox */}
+        <Dialog open={!!lightboxPhoto} onOpenChange={() => setLightboxPhoto(null)}>
+          <DialogContent className="max-w-4xl p-0 bg-black/95 border-0">
+            {lightboxPhoto && (
+              <div className="relative">
+                <img src={`${API}/photos/${lightboxPhoto.id}/file`} alt={lightboxPhoto.alt_text || lightboxPhoto.title} className="w-full max-h-[85vh] object-contain" />
+                {(lightboxPhoto.title || lightboxPhoto.cutline) && (
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6">
+                    {lightboxPhoto.title && <p className="font-heading text-lg text-white">{lightboxPhoto.title}</p>}
+                    {lightboxPhoto.cutline && <p className="font-body text-sm text-gray-300 mt-1">{lightboxPhoto.cutline}</p>}
+                  </div>
+                )}
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </article>
     </div>
   );
