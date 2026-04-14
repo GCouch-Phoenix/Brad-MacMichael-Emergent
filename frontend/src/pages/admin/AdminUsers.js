@@ -58,7 +58,9 @@ export default function AdminUsers() {
     if (!editingUser) return;
     setSaving(true);
     try {
-      await axios.put(`${API}/users/${editingUser._id}`, editForm, { withCredentials: true });
+      const payload = { ...editForm };
+      if (!payload.password) delete payload.password;
+      await axios.put(`${API}/users/${editingUser._id}`, payload, { withCredentials: true });
       toast.success('User updated.');
       setEditingUser(null);
       loadUsers();
@@ -93,7 +95,7 @@ export default function AdminUsers() {
   };
 
   const openEdit = (u) => {
-    setEditForm({ name: u.name || '', role: u.role || 'viewer', email: u.email || '' });
+    setEditForm({ name: u.name || '', role: u.role || 'viewer', email: u.email || '', password: '' });
     setEditingUser(u);
   };
 
@@ -218,6 +220,11 @@ export default function AdminUsers() {
                   <SelectItem value="viewer" className="font-body">Viewer</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <label className="font-body text-sm text-brand-text-muted mb-1 block">New Password</label>
+              <Input data-testid="edit-user-password" type="password" value={editForm.password} onChange={e => setEditForm({ ...editForm, password: e.target.value })} placeholder="Leave blank to keep current" />
+              <p className="font-body text-xs text-brand-text-muted mt-1">Only fill this in if you want to change the user's password. Min 6 characters.</p>
             </div>
             <Button onClick={handleEdit} disabled={saving} className="w-full bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body">
               {saving ? 'Saving...' : 'Save Changes'}

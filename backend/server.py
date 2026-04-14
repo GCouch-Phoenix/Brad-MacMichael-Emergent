@@ -125,6 +125,7 @@ class UpdateUserInput(BaseModel):
     name: Optional[str] = None
     role: Optional[str] = None
     email: Optional[str] = None
+    password: Optional[str] = None
 
 class ChangePasswordInput(BaseModel):
     current_password: str
@@ -292,6 +293,10 @@ async def update_user(user_id: str, data: UpdateUserInput, request: Request):
         email = data.email.strip().lower()
         await _validate_email_unique(user_id, email)
         update["email"] = email
+    if data.password is not None:
+        if len(data.password) < 6:
+            raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+        update["password_hash"] = hash_password(data.password)
     if not update:
         raise HTTPException(status_code=400, detail="No fields to update.")
     result = await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": update})
