@@ -73,13 +73,15 @@ export default function BlogPostPage() {
             {gallery.description && <p className="font-body text-sm text-brand-text-muted mb-6">{gallery.description}</p>}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {gallery.photos.map((photo, i) => (
-                <button
-                  key={photo.id}
-                  onClick={() => setLightboxIndex(i)}
-                  className="rounded-xl overflow-hidden shadow-[0_4px_15px_rgb(0,0,0,0.06)] hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all group"
-                >
-                  <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
-                </button>
+                <div key={photo.id}>
+                  <button
+                    onClick={() => setLightboxIndex(i)}
+                    className="w-full rounded-xl overflow-hidden shadow-[0_4px_15px_rgb(0,0,0,0.06)] hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all group bg-brand-gray/20"
+                  >
+                    <img src={`${API}/photos/${photo.id}/file`} alt={photo.alt_text || photo.title} className="w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+                  </button>
+                  {photo.cutline && <p className="font-body text-xs text-brand-text-muted mt-2 px-1">{photo.cutline}</p>}
+                </div>
               ))}
             </div>
           </div>
