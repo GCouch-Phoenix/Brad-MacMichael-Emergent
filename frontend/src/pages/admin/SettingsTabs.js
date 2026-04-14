@@ -168,9 +168,30 @@ export function PageContentTab({ label, field, settings, updateField }) {
   );
 }
 
-export function ContactTab({ settings, updateField }) {
+export function ContactTab({ settings, updateField, onOpenContactPhotoPicker }) {
   return (
     <div className="bg-white rounded-2xl p-6 shadow-[0_2px_8px_rgb(0,0,0,0.04)] space-y-4">
+      <div>
+        <label className="font-body text-sm text-brand-text-muted mb-2 block">Contact Page Photo</label>
+        <div className="flex gap-3 items-start">
+          {settings.contact_image_url && (
+            <img src={settings.contact_image_url} alt="Contact preview" className="w-32 h-24 object-cover rounded-xl border border-brand-border" />
+          )}
+          <div className="flex-1 space-y-2">
+            <Input data-testid="contact-image-input" value={settings.contact_image_url || ''} onChange={e => updateField('contact_image_url', e.target.value)} placeholder="Paste image URL or choose from photos..." />
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={onOpenContactPhotoPicker} className="font-body text-xs border-brand-purple/40 text-brand-purple hover:bg-brand-purple/5 rounded-full" data-testid="contact-choose-photo-btn">
+                <FolderOpen size={14} className="mr-1" /> Choose from Photo Repository
+              </Button>
+              {settings.contact_image_url && (
+                <Button variant="outline" onClick={() => updateField('contact_image_url', '')} className="font-body text-xs text-red-500 hover:text-red-600 rounded-full" data-testid="contact-remove-photo-btn">
+                  <Trash2 size={14} className="mr-1" /> Remove
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-1 block">Phone Number</label>
         <Input value={settings.contact_phone || ''} onChange={e => updateField('contact_phone', e.target.value)} placeholder="(440) 555-0000" />

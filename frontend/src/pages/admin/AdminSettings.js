@@ -11,6 +11,7 @@ export default function AdminSettings() {
   const data = useSettingsData();
   const [showPhotoPicker, setShowPhotoPicker] = useState(false);
   const [showWelcomePhotoPicker, setShowWelcomePhotoPicker] = useState(false);
+  const [showContactPhotoPicker, setShowContactPhotoPicker] = useState(false);
 
   const openHeroPhotoPicker = () => {
     data.loadRepoPhotos();
@@ -25,6 +26,11 @@ export default function AdminSettings() {
   const handleWelcomePhotoSelect = (url) => {
     data.updateField('welcome_image_url', url);
     setShowWelcomePhotoPicker(false);
+  };
+
+  const handleContactPhotoSelect = (url) => {
+    data.updateField('contact_image_url', url);
+    setShowContactPhotoPicker(false);
   };
 
   return (
@@ -105,6 +111,12 @@ export default function AdminSettings() {
         onOpenChange={setShowWelcomePhotoPicker}
         photos={data.repoPhotos}
         onSelect={handleWelcomePhotoSelect}
+      />
+      <WelcomeImagePicker
+        open={showContactPhotoPicker}
+        onOpenChange={setShowContactPhotoPicker}
+        photos={data.repoPhotos}
+        onSelect={handleContactPhotoSelect}
       />
     </div>
   );
