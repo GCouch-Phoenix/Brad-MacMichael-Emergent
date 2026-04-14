@@ -105,7 +105,7 @@ export function ForgotPasswordForm() {
         <p className="font-body text-sm text-brand-text-muted">{message}</p>
         <div>
           <label className="font-body text-sm text-brand-text-muted mb-1 block">Reset Code</label>
-          <Input data-testid="reset-code" value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the reset code from your administrator" />
+          <Input data-testid="reset-code" value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the reset code from your email" />
         </div>
         <div>
           <label className="font-body text-sm text-brand-text-muted mb-1 block">New Password</label>
@@ -124,7 +124,7 @@ export function ForgotPasswordForm() {
 
   return (
     <div className="space-y-4">
-      <p className="font-body text-sm text-brand-text-muted">Enter your email to request a password reset. Your administrator will provide you with a reset code.</p>
+      <p className="font-body text-sm text-brand-text-muted">Enter your email and we'll send you a reset code.</p>
       <div>
         <label className="font-body text-sm text-brand-text-muted mb-1 block">Email</label>
         <Input data-testid="forgot-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" />

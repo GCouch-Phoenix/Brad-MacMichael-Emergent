@@ -19,6 +19,13 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 import json
 import secrets
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail, Email, To, Content
+
+# ── SendGrid Config ──────────────────────────────────────────────────
+SENDGRID_API_KEY = os.environ.get("SENDGRID_API_KEY")
+SENDGRID_FROM_EMAIL = os.environ.get("SENDGRID_FROM_EMAIL")
+CONTACT_NOTIFY_EMAIL = os.environ.get("CONTACT_NOTIFY_EMAIL")
 
 # ── MongoDB ──────────────────────────────────────────────────────────
 mongo_url = os.environ['MONGO_URL']
@@ -105,6 +112,27 @@ def get_object(path: str):
     resp = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": key}, timeout=60)
     resp.raise_for_status()
     return resp.content, resp.headers.get("Content-Type", "application/octet-stream")
+
+# ── Email Helpers ────────────────────────────────────────────────────
+def send_email(to_email: str, subject: str, html_content: str):
+    """Send an email via SendGrid. Fails silently with logging."""
+    if not SENDGRID_API_KEY or not SENDGRID_FROM_EMAIL:
+        logger.warning("SendGrid not configured, skipping email send")
+        return False
+    try:
+        message = Mail(
+            from_email=Email(SENDGRID_FROM_EMAIL, "Brad MacMichael"),
+            to_emails=To(to_email),
+            subject=subject,
+            html_content=Content("text/html", html_content)
+        )
+        sg = SendGridAPIClient(SENDGRID_API_KEY)
+        response = sg.send(message)
+        logger.info(f"Email sent to {to_email}, status: {response.status_code}")
+        return response.status_code == 202
+    except Exception as e:
+        logger.error(f"Failed to send email to {to_email}: {e}")
+        return False
 
 # ── App & Router ─────────────────────────────────────────────────────
 app = FastAPI()
@@ -360,8 +388,24 @@ async def forgot_password(data: ForgotPasswordInput):
             "expires_at": datetime.now(timezone.utc) + timedelta(hours=24),
             "used": False, "created_at": datetime.now(timezone.utc).isoformat()
         })
-        logger.info(f"Password reset token generated for {email}: {token}")
-    return {"message": "If an account exists with that email, a reset request has been created. Please contact your administrator for the reset code."}
+        logger.info(f"Password reset token generated for {email}")
+        user_name = user.get("name") or email
+        send_email(
+            email,
+            "Password Reset Request — Brad MacMichael CMS",
+            f"""<div style="font-family: 'Outfit', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px;">
+              <h2 style="color: #2E2E33; font-family: 'Merriweather', Georgia, serif; margin-bottom: 16px;">Password Reset</h2>
+              <p style="color: #5C5C66; font-size: 15px; line-height: 1.6;">Hi {user_name},</p>
+              <p style="color: #5C5C66; font-size: 15px; line-height: 1.6;">You requested a password reset. Use the code below on the login page to set a new password:</p>
+              <div style="background: #F5F5F7; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;">
+                <code style="font-size: 18px; letter-spacing: 1px; color: #996699; font-weight: bold;">{token}</code>
+              </div>
+              <p style="color: #5C5C66; font-size: 15px; line-height: 1.6;">This code expires in 24 hours. If you didn't request this, you can safely ignore this email.</p>
+              <hr style="border: none; border-top: 1px solid #D1D1D6; margin: 24px 0;" />
+              <p style="color: #9A9AA0; font-size: 12px;">Brad MacMichael — Geneva, Ohio</p>
+            </div>"""
+        )
+    return {"message": "If an account exists with that email, a password reset code has been sent to your inbox."}
 
 @api_router.post("/auth/reset-password")
 async def reset_password(data: ResetPasswordInput):
@@ -696,6 +740,25 @@ async def submit_contact(data: ContactInput):
     }
     await db.contacts.insert_one(doc)
     doc.pop("_id", None)
+    if CONTACT_NOTIFY_EMAIL:
+        phone_line = f"<p style='color: #5C5C66; font-size: 14px;'><strong>Phone:</strong> {data.phone}</p>" if data.phone else ""
+        send_email(
+            CONTACT_NOTIFY_EMAIL,
+            f"New Contact Message from {data.name}",
+            f"""<div style="font-family: 'Outfit', Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px;">
+              <h2 style="color: #2E2E33; font-family: 'Merriweather', Georgia, serif; margin-bottom: 16px;">New Contact Message</h2>
+              <div style="background: #F5F5F7; border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+                <p style="color: #5C5C66; font-size: 14px; margin: 0 0 8px;"><strong>From:</strong> {data.name}</p>
+                {phone_line}
+                <p style="color: #5C5C66; font-size: 14px; margin: 0 0 8px;"><strong>Received:</strong> {datetime.now(timezone.utc).strftime('%B %d, %Y at %I:%M %p')} UTC</p>
+              </div>
+              <div style="background: white; border: 1px solid #D1D1D6; border-radius: 12px; padding: 20px;">
+                <p style="color: #2E2E33; font-size: 15px; line-height: 1.6; white-space: pre-wrap;">{data.message}</p>
+              </div>
+              <hr style="border: none; border-top: 1px solid #D1D1D6; margin: 24px 0;" />
+              <p style="color: #9A9AA0; font-size: 12px;">This message was submitted via the Contact Brad page on your website.</p>
+            </div>"""
+        )
     return {"message": "Message sent successfully", "id": doc["id"]}
 
 @api_router.get("/contacts")
