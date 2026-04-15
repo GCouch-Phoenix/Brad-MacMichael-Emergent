@@ -1087,35 +1087,49 @@ def write_test_credentials():
 
 import re as re_module
 
+_ABS_URL_PATTERN = re_module.compile(r'https?://[^/]+(/api/photos/[^"\s<>]+)')
+_ABS_URL_HTML_PATTERN = re_module.compile(r'https?://[^/]+(/api/photos/[^"]+)')
+
+def _relativize_hero_images(hero_images: list) -> bool:
+    """Convert absolute hero image URLs to relative. Returns True if any changed."""
+    changed = False
+    for img in hero_images:
+        m = _ABS_URL_PATTERN.match(img.get("url", ""))
+        if m:
+            img["url"] = m.group(1)
+            changed = True
+    return changed
+
+def _relativize_url_field(value: str) -> str | None:
+    """Convert an absolute URL field to relative. Returns new value or None if unchanged."""
+    if not value:
+        return None
+    m = _ABS_URL_PATTERN.match(value)
+    return m.group(1) if m else None
+
+def _relativize_html_field(value: str) -> str | None:
+    """Convert absolute URLs inside HTML content to relative. Returns new value or None if unchanged."""
+    if not value or not _ABS_URL_HTML_PATTERN.search(value):
+        return None
+    return _ABS_URL_HTML_PATTERN.sub(r'\1', value)
+
 async def migrate_absolute_urls_to_relative():
     """Convert absolute preview/production URLs to relative paths in site_settings."""
     existing = await db.site_settings.find_one({"id": "main"})
     if not existing:
         return
     update = {}
-    pattern = re_module.compile(r'https?://[^/]+(/api/photos/[^"\s<>]+)')
-    # Fix hero_images
     hero_images = existing.get("hero_images", [])
-    changed = False
-    for img in hero_images:
-        m = pattern.match(img.get("url", ""))
-        if m:
-            img["url"] = m.group(1)
-            changed = True
-    if changed:
+    if _relativize_hero_images(hero_images):
         update["hero_images"] = hero_images
-    # Fix simple URL fields
     for field in ["welcome_image_url", "contact_image_url", "about_image_url"]:
-        val = existing.get(field, "")
-        m = pattern.match(val) if val else None
-        if m:
-            update[field] = m.group(1)
-    # Fix HTML content fields (embedded <img src="...">)
-    html_pattern = re_module.compile(r'https?://[^/]+(/api/photos/[^"]+)')
+        new_val = _relativize_url_field(existing.get(field, ""))
+        if new_val:
+            update[field] = new_val
     for field in ["about_content", "contact_text", "events_intro", "resources_intro", "welcome_content"]:
-        val = existing.get(field, "")
-        if val and html_pattern.search(val):
-            update[field] = html_pattern.sub(r'\1', val)
+        new_val = _relativize_html_field(existing.get(field, ""))
+        if new_val:
+            update[field] = new_val
     if update:
         await db.site_settings.update_one({"id": "main"}, {"$set": update})
         logger.info(f"Migrated {len(update)} fields from absolute to relative URLs")
