@@ -43,6 +43,7 @@ export default function AdminPhotos() {
   const [galleries, setGalleries] = useState([]);
   const [photoTags, setPhotoTags] = useState([]);
   const [activeTagFilter, setActiveTagFilter] = useState(null);
+  const [sortBy, setSortBy] = useState('newest');
   const [showUpload, setShowUpload] = useState(false);
   const [showGalleryForm, setShowGalleryForm] = useState(false);
   const [uploadForm, setUploadForm] = useState({ title: '', description: '', cutline: '', alt_text: '', tags: [] });
@@ -74,9 +75,13 @@ export default function AdminPhotos() {
 
   useEffect(() => { loadPhotos(); loadGalleries(); loadTags(); }, [loadPhotos, loadGalleries, loadTags]);
 
-  const filteredPhotos = activeTagFilter
+  const filteredPhotos = (activeTagFilter
     ? photos.filter(p => (p.tags || []).includes(activeTagFilter))
-    : photos;
+    : photos
+  ).slice().sort((a, b) => {
+    if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
+    return 0; // 'newest' — already sorted by created_at desc from API
+  });
 
   const handleUpload = async () => {
     if (!file) { toast.error('Please select a file'); return; }
@@ -234,8 +239,8 @@ export default function AdminPhotos() {
 
         {/* Photos Tab */}
         <TabsContent value="photos">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between mb-4 gap-4">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
               <span className="font-body text-xs text-brand-text-muted mr-1">Filter:</span>
               <button
                 onClick={() => setActiveTagFilter(null)}
@@ -256,6 +261,14 @@ export default function AdminPhotos() {
                   </button>
                 );
               })}
+              <span className="text-brand-border mx-1">|</span>
+              <span className="font-body text-xs text-brand-text-muted">Sort:</span>
+              <button onClick={() => setSortBy('newest')} className={`font-body text-xs px-3 py-1.5 rounded-full transition-all ${sortBy === 'newest' ? 'bg-brand-text text-white' : 'bg-white text-brand-text-muted hover:bg-brand-gray/50 border border-brand-border'}`} data-testid="sort-newest">
+                Newest
+              </button>
+              <button onClick={() => setSortBy('title')} className={`font-body text-xs px-3 py-1.5 rounded-full transition-all ${sortBy === 'title' ? 'bg-brand-text text-white' : 'bg-white text-brand-text-muted hover:bg-brand-gray/50 border border-brand-border'}`} data-testid="sort-title">
+                Title A–Z
+              </button>
             </div>
             <Button data-testid="upload-photo-btn" onClick={() => setShowUpload(true)} className="bg-brand-purple hover:bg-brand-purple-dark text-white rounded-full font-body shrink-0">
               <Upload size={18} className="mr-2" /> Upload Photo
