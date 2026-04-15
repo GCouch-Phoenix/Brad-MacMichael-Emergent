@@ -24,8 +24,8 @@ export function PhotoPickerDialog({ open, onOpenChange, photos, onSelect, title,
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
             {photos.map(photo => {
-              const photoUrl = `${API}/photos/${photo.id}/file`;
-              const alreadyInLibrary = heroImages && heroImages.some(h => h.url === photoUrl);
+              const photoUrl = `/api/photos/${photo.id}/file`;
+              const alreadyInLibrary = heroImages && heroImages.some(h => h.url === photoUrl || h.url?.endsWith(`/photos/${photo.id}/file`));
               return (
                 <button
                   key={photo.id}
@@ -78,7 +78,7 @@ export function WelcomeImagePicker({ photos, open, onOpenChange, onSelect }) {
             {photos.map(photo => (
               <button
                 key={photo.id}
-                onClick={() => onSelect(`${API}/photos/${photo.id}/file`)}
+                onClick={() => onSelect(`/api/photos/${photo.id}/file`)}
                 className="rounded-xl overflow-hidden border-2 border-transparent hover:border-brand-purple hover:shadow-[0_10px_30px_rgb(153,102,153,0.15)] transition-all text-left cursor-pointer"
               >
                 <div className="aspect-video">

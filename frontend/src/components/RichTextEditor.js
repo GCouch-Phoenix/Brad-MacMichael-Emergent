@@ -83,7 +83,7 @@ export default function RichTextEditor({ value, onChange, placeholder }) {
     const editor = quillRef.current?.getEditor();
     if (!editor || !selectedPhoto) return;
     const range = editor.getSelection(true);
-    const photoUrl = `${API}/photos/${selectedPhoto.id}/file`;
+    const photoUrl = `/api/photos/${selectedPhoto.id}/file`;
 
     // Track alignment for non-full images
     if (alignment !== 'full') {

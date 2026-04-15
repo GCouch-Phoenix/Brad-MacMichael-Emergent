@@ -63,8 +63,8 @@ export function useSettingsData() {
   };
 
   const addHeroFromRepo = (photo) => {
-    const photoUrl = `${API}/photos/${photo.id}/file`;
-    if ((settings.hero_images || []).some(h => h.url === photoUrl)) {
+    const photoUrl = `/api/photos/${photo.id}/file`;
+    if ((settings.hero_images || []).some(h => h.url === photoUrl || h.url?.endsWith(`/photos/${photo.id}/file`))) {
       toast.info('This photo is already in your hero library.');
       return false;
     }

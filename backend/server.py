@@ -1027,6 +1027,41 @@ def write_test_credentials():
     except Exception as e:
         logger.error(f"Failed to write test credentials: {e}")
 
+import re as re_module
+
+async def migrate_absolute_urls_to_relative():
+    """Convert absolute preview/production URLs to relative paths in site_settings."""
+    existing = await db.site_settings.find_one({"id": "main"})
+    if not existing:
+        return
+    update = {}
+    pattern = re_module.compile(r'https?://[^/]+(/api/photos/[^"\s<>]+)')
+    # Fix hero_images
+    hero_images = existing.get("hero_images", [])
+    changed = False
+    for img in hero_images:
+        m = pattern.match(img.get("url", ""))
+        if m:
+            img["url"] = m.group(1)
+            changed = True
+    if changed:
+        update["hero_images"] = hero_images
+    # Fix simple URL fields
+    for field in ["welcome_image_url", "contact_image_url", "about_image_url"]:
+        val = existing.get(field, "")
+        m = pattern.match(val) if val else None
+        if m:
+            update[field] = m.group(1)
+    # Fix HTML content fields (embedded <img src="...">)
+    html_pattern = re_module.compile(r'https?://[^/]+(/api/photos/[^"]+)')
+    for field in ["about_content", "contact_text", "events_intro", "resources_intro", "welcome_content"]:
+        val = existing.get(field, "")
+        if val and html_pattern.search(val):
+            update[field] = html_pattern.sub(r'\1', val)
+    if update:
+        await db.site_settings.update_one({"id": "main"}, {"$set": update})
+        logger.info(f"Migrated {len(update)} fields from absolute to relative URLs")
+
 # ── Startup ──────────────────────────────────────────────────────────
 @app.on_event("startup")
 async def startup():
@@ -1038,6 +1073,7 @@ async def startup():
     await seed_site_settings()
     await migrate_hero_format()
     await migrate_welcome_widget()
+    await migrate_absolute_urls_to_relative()
     init_object_storage()
     write_test_credentials()
 
