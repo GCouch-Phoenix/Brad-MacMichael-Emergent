@@ -613,6 +613,59 @@ async def delete_gallery(gallery_id: str, request: Request):
         raise HTTPException(status_code=404, detail="Gallery not found")
     return {"message": "Gallery deleted"}
 
+# ── Photo Tag Endpoints ───────────────────────────────────────────────
+@api_router.get("/photo-tags")
+async def list_photo_tags():
+    tags = await db.photo_tags.find({}, {"_id": 0}).sort("name", 1).to_list(200)
+    return {"tags": tags}
+
+@api_router.post("/photo-tags")
+async def create_photo_tag(request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
+    body = await request.json()
+    name = body.get("name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Tag name is required.")
+    existing = await db.photo_tags.find_one({"name": {"$regex": f"^{name}$", "$options": "i"}})
+    if existing:
+        raise HTTPException(status_code=400, detail="A tag with this name already exists.")
+    doc = {"id": str(uuid.uuid4()), "name": name, "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.photo_tags.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.put("/photo-tags/{tag_id}")
+async def update_photo_tag(tag_id: str, request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
+    body = await request.json()
+    name = body.get("name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Tag name is required.")
+    existing = await db.photo_tags.find_one({"name": {"$regex": f"^{name}$", "$options": "i"}, "id": {"$ne": tag_id}})
+    if existing:
+        raise HTTPException(status_code=400, detail="A tag with this name already exists.")
+    old_tag = await db.photo_tags.find_one({"id": tag_id})
+    if not old_tag:
+        raise HTTPException(status_code=404, detail="Tag not found.")
+    old_name = old_tag["name"]
+    await db.photo_tags.update_one({"id": tag_id}, {"$set": {"name": name}})
+    if old_name != name:
+        await db.photos.update_many({"tags": old_name}, {"$set": {"tags.$[elem]": name}}, array_filters=[{"elem": old_name}])
+    return {"id": tag_id, "name": name}
+
+@api_router.delete("/photo-tags/{tag_id}")
+async def delete_photo_tag(tag_id: str, request: Request):
+    user = await get_current_user(request)
+    require_role(user, ["admin", "editor"])
+    tag = await db.photo_tags.find_one({"id": tag_id})
+    if not tag:
+        raise HTTPException(status_code=404, detail="Tag not found.")
+    await db.photos.update_many({"tags": tag["name"]}, {"$pull": {"tags": tag["name"]}})
+    await db.photo_tags.delete_one({"id": tag_id})
+    return {"message": "Tag deleted."}
+
 # ── Photo Endpoints ──────────────────────────────────────────────────
 @api_router.get("/photos")
 async def list_photos():
@@ -626,7 +679,8 @@ async def upload_photo(
     title: str = Form(""),
     description: str = Form(""),
     cutline: str = Form(""),
-    alt_text: str = Form("")
+    alt_text: str = Form(""),
+    tags: str = Form("")
 ):
     await get_current_user(request)
     ext = file.filename.split(".")[-1] if "." in file.filename else "bin"
@@ -634,6 +688,7 @@ async def upload_photo(
     data = await file.read()
     result = put_object(storage_path, data, file.content_type or "application/octet-stream")
     photo_id = str(uuid.uuid4())
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
     doc = {
         "id": photo_id,
         "storage_path": result["path"],
@@ -643,6 +698,7 @@ async def upload_photo(
         "description": description,
         "cutline": cutline,
         "alt_text": alt_text,
+        "tags": tag_list,
         "size": result.get("size", len(data)),
         "is_deleted": False,
         "created_at": datetime.now(timezone.utc).isoformat()
@@ -672,6 +728,8 @@ async def update_photo(photo_id: str, request: Request):
     for field in ["title", "description", "cutline", "alt_text"]:
         if field in body:
             update[field] = body[field]
+    if "tags" in body:
+        update["tags"] = body["tags"] if isinstance(body["tags"], list) else []
     if not update:
         raise HTTPException(status_code=400, detail="No fields to update")
     result = await db.photos.update_one({"id": photo_id, "is_deleted": False}, {"$set": update})
